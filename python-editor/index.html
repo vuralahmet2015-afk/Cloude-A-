@@ -1,0 +1,314 @@
+<title>Cep Python</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  /* Layout: tek ekran uygulama — üstte araç çubuğu, altında yan yana (mobilde alt alta) editör ve çıktı paneli */
+  :root {
+    --bg: #eef1f5;
+    --panel: #ffffff;
+    --line: #d5dbe4;
+    --fg: #1b2433;
+    --muted: #5f6b7d;
+    --accent: #2f5d9b;
+    --accent-fg: #ffffff;
+    --gutter: #f4f6f9;
+    --err: #b3261e;
+    --ok: #2e7d4f;
+    --console: #f7f9fb;
+    --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-code: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12161d; --panel: #1a1f28; --line: #2c3442; --fg: #e3e8ef; --muted: #98a3b4;
+      --accent: #7fa8e0; --accent-fg: #0f1520; --gutter: #161b23; --err: #ff8a80; --ok: #7fd3a0;
+      --console: #151a22; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12161d; --panel: #1a1f28; --line: #2c3442; --fg: #e3e8ef; --muted: #98a3b4;
+    --accent: #7fa8e0; --accent-fg: #0f1520; --gutter: #161b23; --err: #ff8a80; --ok: #7fd3a0;
+    --console: #151a22; color-scheme: dark;
+  }
+
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px;
+    display: flex; flex-direction: column;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 12px; gap: 12px; box-sizing: border-box;
+  }
+  *, *::before, *::after { box-sizing: inherit; }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+  h1 { font-size: 1.15rem; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+  h1 span { font-family: var(--font-code); font-weight: 500; color: var(--accent); }
+  .status { font-size: 0.8rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .status.ready .dot { background: var(--ok); }
+  .status.busy .dot { background: var(--accent); }
+  .tools { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+
+  button, select {
+    font: inherit; font-size: 0.9rem; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--fg); padding: 7px 12px; cursor: pointer;
+  }
+  button:hover, select:hover { border-color: var(--accent); }
+  button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: 0.55; cursor: wait; }
+  kbd { font-family: var(--font-code); font-size: 0.72rem; opacity: 0.8; }
+
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; grid-template-rows: minmax(260px, 1.3fr) minmax(200px, 1fr); } }
+
+  .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 12px; border-bottom: 1px solid var(--line); font-size: 0.75rem; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted); }
+  .pane-head button { padding: 3px 8px; font-size: 0.75rem; text-transform: none; letter-spacing: 0; }
+
+  .editor { flex: 1; min-height: 0; display: flex; overflow: auto; }
+  .nums { flex: none; padding: 12px 8px 12px 12px; text-align: right; color: var(--muted); background: var(--gutter);
+    font: 14px/1.6 var(--font-code); user-select: none; white-space: pre; border-right: 1px solid var(--line);
+    font-variant-numeric: tabular-nums; min-height: 100%; }
+  #code { flex: 1; min-width: 0; border: 0; resize: none; padding: 12px; background: transparent; color: var(--fg);
+    font: 14px/1.6 var(--font-code); white-space: pre; overflow: hidden; tab-size: 4; outline: none; }
+
+  .stdin { border-top: 1px solid var(--line); }
+  .stdin summary { padding: 6px 12px; font-size: 0.8rem; color: var(--muted); cursor: pointer; }
+  #stdin { width: 100%; height: 72px; border: 0; border-top: 1px solid var(--line); resize: vertical; padding: 8px 12px;
+    background: var(--console); color: var(--fg); font: 13px/1.5 var(--font-code); }
+
+  #out { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 12px; background: var(--console);
+    font: 13.5px/1.55 var(--font-code); white-space: pre-wrap; word-break: break-word; }
+  #out .err { color: var(--err); }
+  #out .meta { color: var(--muted); }
+  #out .empty { color: var(--muted); font-family: var(--font-ui); }
+</style>
+
+<header>
+  <h1>Cep <span>Python</span></h1>
+  <span class="status" id="status"><span class="dot"></span><span id="status-text">Python yükleniyor…</span></span>
+  <div class="tools">
+    <select id="examples" aria-label="Örnek kod seç">
+      <option value="">Örnekler…</option>
+    </select>
+    <button id="clear" type="button">Çıktıyı temizle</button>
+    <button id="run" class="primary" type="button" disabled>▶ Çalıştır <kbd>Ctrl+↵</kbd></button>
+  </div>
+</header>
+
+<main>
+  <section class="pane" aria-label="Kod editörü">
+    <div class="pane-head"><span>main.py</span><button id="reset" type="button">Sıfırla</button></div>
+    <div class="editor" id="editor">
+      <div class="nums" id="nums" aria-hidden="true">1</div>
+      <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Python kodu"></textarea>
+    </div>
+    <details class="stdin">
+      <summary>Girdi (input() için, her satır bir yanıt)</summary>
+      <textarea id="stdin" spellcheck="false" aria-label="Program girdisi">Ahmet
+1990</textarea>
+    </details>
+  </section>
+  <section class="pane" aria-label="Çıktı">
+    <div class="pane-head"><span>Çıktı</span><span id="timing"></span></div>
+    <pre id="out"><span class="empty">Kodu yazın ve “Çalıştır”a basın. Çıktı burada görünecek.</span></pre>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/brython@3.14.3/brython.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/brython@3.14.3/brython_stdlib.js"></script>
+
+<script type="text/python">
+import sys, builtins, traceback
+from browser import window
+
+class _Writer:
+    def __init__(self, kind):
+        self.kind = kind
+    def write(self, s):
+        window.pyOut(str(s), self.kind)
+    def flush(self):
+        pass
+
+def _run(src, stdin_text):
+    lines = list(stdin_text.split("\n")) if stdin_text else []
+    def _input(prompt=""):
+        if prompt:
+            sys.stdout.write(str(prompt))
+        if not lines:
+            raise EOFError("Girdi kalmadı: 'Girdi' kutusuna bir satır daha ekleyin.")
+        val = lines.pop(0)
+        sys.stdout.write(val + "\n")
+        return val
+    old_out, old_err, old_in = sys.stdout, sys.stderr, builtins.input
+    sys.stdout, sys.stderr = _Writer("out"), _Writer("err")
+    builtins.input = _input
+    try:
+        exec(src, {"__name__": "__main__", "input": _input})
+    except SystemExit:
+        pass
+    except BaseException:
+        etype, val, tb = sys.exc_info()
+        try:
+            traceback.print_exception(etype, val, tb.tb_next)
+        except Exception:
+            sys.stderr.write(f"{etype.__name__}: {val}\n")
+    finally:
+        sys.stdout, sys.stderr, builtins.input = old_out, old_err, old_in
+
+window.pyRun = _run
+window.pyReady()
+</script>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const code = $("code"), nums = $("nums"), out = $("out"), runBtn = $("run");
+  const STORE_KEY = "cep-python-code";
+
+  const EXAMPLES = {
+    "Merhaba dünya": `# Python'a hoş geldiniz!
+isim = input("Adınız: ")
+yil = int(input("Doğum yılınız: "))
+print(f"Merhaba {isim}, bu yıl {2026 - yil} yaşına giriyorsunuz.")
+
+for i in range(1, 4):
+    print("*" * i)
+`,
+    "Listeler ve döngüler": `sehirler = ["İstanbul", "Ankara", "İzmir", "Bursa", "Antalya"]
+
+print("Alfabetik:", sorted(sehirler))
+print("En uzun isim:", max(sehirler, key=len))
+
+kareler = [n * n for n in range(1, 11)]
+print("Kareler:", kareler)
+print("Toplam:", sum(kareler))
+`,
+    "Fonksiyon ve sözlük": `def kelime_say(metin):
+    sayac = {}
+    for kelime in metin.lower().split():
+        sayac[kelime] = sayac.get(kelime, 0) + 1
+    return sayac
+
+metin = "bir varmış bir yokmuş evvel zaman içinde bir"
+for kelime, adet in sorted(kelime_say(metin).items(), key=lambda x: -x[1]):
+    print(f"{kelime:<8} {adet}")
+`,
+    "Sınıflar": `class BankaHesabi:
+    def __init__(self, sahip, bakiye=0):
+        self.sahip = sahip
+        self.bakiye = bakiye
+
+    def yatir(self, tutar):
+        self.bakiye += tutar
+        print(f"{tutar} TL yatırıldı. Bakiye: {self.bakiye} TL")
+
+    def cek(self, tutar):
+        if tutar > self.bakiye:
+            raise ValueError("Yetersiz bakiye")
+        self.bakiye -= tutar
+        print(f"{tutar} TL çekildi. Bakiye: {self.bakiye} TL")
+
+hesap = BankaHesabi("Ahmet", 500)
+hesap.yatir(250)
+hesap.cek(100)
+hesap.cek(1000)   # hata verir, çıktıda kırmızı görünür
+`,
+    "Hazır modüller": `import math, random, datetime, json, re
+
+print("pi =", round(math.pi, 5))
+print("Zar:", random.randint(1, 6))
+print("Bugün:", datetime.date.today().strftime("%d.%m.%Y"))
+
+veri = {"ad": "Cep Python", "surum": 1, "etiketler": ["eğitim", "deneme"]}
+print(json.dumps(veri, ensure_ascii=False, indent=2))
+
+print(re.findall(r"\\d+", "Sipariş 42, adet 7, fiyat 1999"))
+`
+  };
+
+  const sel = $("examples");
+  for (const name of Object.keys(EXAMPLES)) {
+    const o = document.createElement("option"); o.value = name; o.textContent = name; sel.append(o);
+  }
+
+  function updateNums() {
+    const n = code.value.split("\n").length;
+    let s = ""; for (let i = 1; i <= n; i++) s += i + "\n";
+    nums.textContent = s;
+    code.style.height = "auto";
+    code.style.height = code.scrollHeight + "px";
+  }
+  function save() { try { localStorage.setItem(STORE_KEY, code.value); } catch (e) {} }
+  function setCode(v) { code.value = v; updateNums(); save(); }
+
+  let saved = null; try { saved = localStorage.getItem(STORE_KEY); } catch (e) {}
+  setCode(saved || EXAMPLES["Merhaba dünya"]);
+
+  code.addEventListener("input", () => { updateNums(); save(); });
+  code.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); return; }
+    const { selectionStart: s, selectionEnd: en, value: v } = code;
+    if (e.key === "Tab") {
+      e.preventDefault();
+      code.setRangeText("    ", s, en, "end");
+      code.dispatchEvent(new Event("input"));
+    } else if (e.key === "Enter") {
+      const lineStart = v.lastIndexOf("\n", s - 1) + 1;
+      const line = v.slice(lineStart, s);
+      let indent = line.match(/^\s*/)[0];
+      if (/:\s*$/.test(line)) indent += "    ";
+      e.preventDefault();
+      code.setRangeText("\n" + indent, s, en, "end");
+      code.dispatchEvent(new Event("input"));
+    }
+  });
+
+  sel.addEventListener("change", () => { if (sel.value) setCode(EXAMPLES[sel.value]); sel.value = ""; });
+  $("reset").addEventListener("click", () => setCode(EXAMPLES["Merhaba dünya"]));
+  $("clear").addEventListener("click", () => { out.textContent = ""; $("timing").textContent = ""; });
+  runBtn.addEventListener("click", run);
+
+  let hasOutput = false;
+  window.pyOut = (text, kind) => {
+    const span = document.createElement("span");
+    if (kind === "err") span.className = "err";
+    span.textContent = text;
+    out.append(span);
+    hasOutput = true;
+  };
+
+  function run() {
+    if (!window.pyRun) return;
+    out.textContent = ""; hasOutput = false;
+    setStatus("busy", "Çalışıyor…");
+    runBtn.disabled = true;
+    setTimeout(() => {
+      const t0 = performance.now();
+      try { window.pyRun(code.value, $("stdin").value); }
+      catch (err) { window.pyOut(String(err && err.message || err) + "\n", "err"); }
+      const ms = Math.round(performance.now() - t0);
+      if (!hasOutput) { const m = document.createElement("span"); m.className = "meta"; m.textContent = "(Program çıktı üretmedi)"; out.append(m); }
+      $("timing").textContent = ms + " ms";
+      runBtn.disabled = false;
+      setStatus("ready", "Hazır");
+      out.scrollTop = out.scrollHeight;
+    }, 20);
+  }
+
+  function setStatus(cls, text) { $("status").className = "status " + cls; $("status-text").textContent = text; }
+
+  window.pyReady = () => { runBtn.disabled = false; setStatus("ready", "Hazır"); };
+
+  window.addEventListener("load", () => {
+    if (typeof brython !== "function") { setStatus("", "Python yüklenemedi. Sayfayı yenileyin."); return; }
+    brython({ debug: 1 });
+  });
+})();
+</script>
