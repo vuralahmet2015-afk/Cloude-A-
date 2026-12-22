@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nesil nesil yarış</title>
-<meta name="claude:search" content="Tarayıcıda çalışan bir yapay zeka araba simülasyonu. Küçük sinir ağlarıyla sürülen arabalar genetik algoritmayla nesil nesil pisti daha hızlı tamamlamayı öğrenir. İzleyici pist seçer, hızı ve mutasyonu ayarlar, tur süresi grafiğini izler, eski nesillerin şampiyonlarını yarıştırır. Kuş bakışı çimenli yarış pisti; neuroevolution, self-driving car simulation.">
+<meta name="claude:search" content="Tarayıcıda çalışan bir yapay zeka araba simülasyonu. Küçük sinir ağlarıyla sürülen arabalar genetik algoritmayla nesil nesil pisti daha hızlı tamamlamayı öğrenir. İzleyici pist seçer, hızı ve mutasyonu ayarlar, tur süresi grafiğini izler, eski nesillerin şampiyonlarını yarıştırır. En iyi arabanın sürücü gözünden 3B görünüm, köşede kuş bakışı harita; neuroevolution, self-driving car simulation.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Saira:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light dark;--grass:light-dark(#4f9a4a,#12301f);--on:light-dark(#0b200d,#eef6ea);--sheet:light-dark(#fff,#17191c);--ink:light-dark(#17191c,#f1f1ee);--dim:light-dark(#595d63,#a9adb3);--line:light-dark(#d4d6d8,#3a3e44);--red:light-dark(#d3161d,#ff5a55);--btn:light-dark(#fff,#24282d)}
@@ -18,7 +18,7 @@ p{margin:0}
 header{color:var(--on);display:flex;flex-wrap:wrap;gap:10px 36px;align-items:end;justify-content:space-between;padding-top:18px}
 .figs{display:flex;gap:28px}
 .fig{font-size:14px;line-height:1.2}.fig b{display:block;font-size:34px;font-variant-numeric:tabular-nums;white-space:nowrap}
-#stage{display:block;margin:4px auto 0;width:min(100%,calc((100svh - 215px)*1.714),1240px);min-width:min(100%,560px);aspect-ratio:1200/700}
+#stage{display:block;border-radius:10px;margin:4px auto 0;width:min(100%,calc((100svh - 215px)*1.714),1240px);min-width:min(100%,560px);aspect-ratio:1200/700}
 #say{color:var(--on);text-align:center;min-height:1.5em;font-weight:600}
 .bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding-block:10px 24px}
 button,select{font:600 16px Saira,system-ui,sans-serif;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 16px;cursor:pointer}
@@ -51,9 +51,10 @@ label.ck{display:flex;gap:10px;align-items:center;min-height:44px;margin:0}.ck i
   </div>
 </header>
 <div class="wrap">
-  <canvas id="stage" role="img" aria-label="Kuş bakışı yarış pisti ve yapay zeka arabaları"></canvas>
+  <canvas id="stage" role="img" aria-label="En iyi arabanın gözünden ya da kuş bakışı yarış pisti"></canvas>
   <p id="say" aria-live="off"></p>
   <div class="bar">
+    <div class="seg" id="view" role="group" aria-label="Görünüm"><button data-v="fov">Sürücü gözü</button><button data-v="map">Kuş bakışı</button></div>
     <button id="play" class="go">Duraklat</button>
     <div class="seg" id="speed" role="group" aria-label="Simülasyon hızı"></div>
     <button id="skip">Nesli bitir</button>
@@ -68,9 +69,9 @@ label.ck{display:flex;gap:10px;align-items:center;min-height:44px;margin:0}.ck i
     <svg id="chart" role="img" aria-label="Nesillere göre en iyi tur süresi"></svg>
   </section>
   <section>
-    <h2>Öndeki arabanın beyni</h2>
+    <h2>En iyi arabanın beyni</h2>
     <p>Yedi mesafe sensörü ve hız girer; direksiyon ve gaz/fren çıkar. Kırmızı pozitif, mavi negatif.</p>
-    <canvas id="net" role="img" aria-label="Öndeki arabanın sinir ağı"></canvas>
+    <canvas id="net" role="img" aria-label="En iyi arabanın sinir ağı"></canvas>
   </section>
   <section>
     <h2>Pist ve evrim</h2>
@@ -335,6 +336,24 @@ function endRace() { race = null; $('board').hidden = true; spawn(); ui(); }
 // ---------- Çizim ----------
 const cv = $('stage'), cx = cv.getContext('2d');
 function edge(g, side, off) { track.P.forEach((p, i) => { const t = track.T[i]; g[i ? 'lineTo' : 'moveTo'](p[0] - t[1]*side*off, p[1] + t[0]*side*off); }); }
+function scenery() {
+  if (track.scene) return track.scene;
+  const { P, T, dist } = track, trees = [];
+  // Tribün pistin boş tarafına
+  const stand = [-1, 1].find(s => [-75, -40, 0, 40, 75].every(u => [HW+20, HW+52].every(v => { const x = P[0][0] + T[0][0]*u - T[0][1]*s*v, y = P[0][1] + T[0][1]*u + T[0][0]*s*v; return dist(x, y) > HW + 14 && x > 8 && y > 8 && x < W-8 && y < H-8; }))) || 0;
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, [sx, sy] = P[0];
+  for (let i = 0; i < 260; i++) {
+    const x = 20 + rnd() * (W - 40), y = 20 + rnd() * (H - 40), r = 9 + rnd() * 11;
+    if (dist(x, y) < HW + 22 + r || Math.hypot(x - sx, y - sy) < 135 || rnd() < .45) continue;
+    trees.push([x, y, r]);
+  }
+  // Haritanın dışındaki orman yalnızca sürücü gözünde görünür
+  for (let i = 0; i < 260; i++) {
+    const x = -350 + rnd() * (W + 700), y = -350 + rnd() * (H + 700), r = 12 + rnd() * 14;
+    if (x < -20 || y < -20 || x > W + 20 || y > H + 20) trees.push([x, y, r, true]);
+  }
+  return track.scene = { stand, trees };
+}
 function paintBg() {
   bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
   const g = bg.getContext('2d'), { P, T, K, N, dist } = track;
@@ -358,22 +377,16 @@ function paintBg() {
   // Damalı başlangıç çizgisi
   g.save(); g.translate(...P[0]); g.rotate(Math.atan2(T[0][1], T[0][0]));
   for (let r = 0; r < 2; r++) for (let j = 0; j < 10; j++) { g.fillStyle = (r + j) % 2 ? '#111' : '#fff'; g.fillRect(r*6 - 6, -HW + j*HW/5, 6, HW/5); }
-  // Tribün: pistin boş tarafına
-  for (const s of [-1, 1]) {
-    const ok = [-75, -40, 0, 40, 75].every(u => [HW+20, HW+52].every(v => { const x = P[0][0] + T[0][0]*u - T[0][1]*s*v, y = P[0][1] + T[0][1]*u + T[0][0]*s*v; return dist(x, y) > HW + 14 && x > 8 && y > 8 && x < W-8 && y < H-8; }));
-    if (!ok) continue;
+  const { stand: s, trees } = scenery();
+  if (s) {
     const y = s > 0 ? HW + 18 : -HW - 52;
     g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-66, y + 5, 140, 34);
     g.fillStyle = night ? '#8d9299' : '#eceef0'; g.fillRect(-70, y, 140, 34);
     for (let r = 0; r < 3; r++) for (let i = 0; i < 22; i++) { g.fillStyle = ['#d3161d', '#1e62c9', '#ffd21f', '#fff', '#2b2e33'][(i*7 + r*3 + i*i) % 5]; g.beginPath(); g.arc(-64 + i*6.1, y + 7 + r*10, 2.3, 0, 7); g.fill(); }
-    break;
   }
   g.restore();
-  // Ağaçlar
-  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, [sx, sy] = P[0];
-  for (let i = 0; i < 260; i++) {
-    const x = 20 + rnd() * (W - 40), y = 20 + rnd() * (H - 40), r = 9 + rnd() * 11;
-    if (dist(x, y) < HW + 22 + r || Math.hypot(x - sx, y - sy) < 135 || rnd() < .45) continue;
+  for (const [x, y, r, out] of trees) {
+    if (out) continue;
     const dot = (dx, dy, q, f) => { g.fillStyle = f; g.beginPath(); g.arc(x + dx, y + dy, q, 0, 7); g.fill(); };
     dot(6, 8, r, 'rgba(0,0,0,.2)'); dot(0, 0, r, night ? '#0b2215' : '#2c6b34'); dot(-r*.2, -r*.25, r*.7, night ? '#14351f' : '#3c8440'); dot(-r*.35, -r*.4, r*.34, night ? '#1d4629' : '#5ba354');
   }
@@ -390,11 +403,18 @@ function drawCar(c, col, alpha, big) {
   if (c.alive && c.th < -.1) { cx.fillStyle = '#ff2a2a'; cx.fillRect(-17, -5, 2, 10); }
   cx.restore();
 }
-const leader = () => { const L = race ? race.cars : cars; let b = null; for (const c of L) if (c.alive && (!b || c.s > b.s)) b = c; return b || L.reduce((a, c) => c.far > a.far ? c : a); };
-function draw() {
-  if (!bg) paintBg();
-  cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(bg, 0, 0);
-  cx.setTransform(scale, 0, 0, scale, 0, 0);
+// İzlenen araba: önceki neslin en iyisi; o kaza yaparsa pistteki en öndeki
+let target = null, targetSet = null;
+function best1() {
+  const L = race ? race.cars : cars, lead = () => { let b = null; for (const c of L) if (c.alive && (!b || c.s > b.s)) b = c; return b; };
+  if (targetSet !== L) { targetSet = L; target = race ? L.at(-1) : L[0].elite ? L[0] : null; }
+  if (race && race.done) return target;
+  const l = lead();
+  if (!target || (!target.alive && l) || (!race && !target.elite && l && l.s > target.s + 25)) target = l || target || L.reduce((a, c) => c.far > a.far ? c : a);
+  return target;
+}
+function drawMap(L, z) {
+  cx.drawImage(bg, 0, 0, W, H);
   if (best && $('trace').checked) {
     const p = best.path; cx.lineWidth = 3; cx.lineCap = 'round';
     for (let i = 0; i + 5 < p.length; i += 3) {
@@ -403,20 +423,209 @@ function draw() {
     }
     cx.globalAlpha = 1;
   }
-  const L = leader(), big = Math.max(1, 15 / (28 * cv.clientWidth / W));
-  if (L.alive && $('rays').checked) {
+  const big = Math.max(1, (z < 1 ? 11 : 15) / (28 * z * cv.clientWidth / W));
+  if (z === 1 && L.alive && $('rays').checked) {
     cx.lineWidth = 1.2; cx.strokeStyle = 'rgba(255,255,255,.6)'; cx.fillStyle = '#fff';
     RAYS.forEach((r, i) => { const x = L.x + Math.cos(L.a + r) * L.ray[i], y = L.y + Math.sin(L.a + r) * L.ray[i]; cx.beginPath(); cx.moveTo(L.x, L.y); cx.lineTo(x, y); cx.stroke(); cx.beginPath(); cx.arc(x, y, 3, 0, 7); cx.fill(); });
   }
   if (race) for (const c of race.cars) {
     drawCar(c, c.col, c.alive || c.lap ? 1 : .5, big);
     const f = Math.max(17, 13 * W / cv.clientWidth); cx.font = `700 ${f}px "Saira Condensed",sans-serif`; cx.lineWidth = 4; cx.strokeStyle = '#111'; cx.fillStyle = c.col; cx.textAlign = 'center';
-    if (!c.lap) { cx.strokeText('Nesil ' + c.g, c.x, c.y - 16*big); cx.fillText('Nesil ' + c.g, c.x, c.y - 16*big); }
+    if (!c.lap && z === 1) { cx.strokeText('Nesil ' + c.g, c.x, c.y - 16*big); cx.fillText('Nesil ' + c.g, c.x, c.y - 16*big); }
   } else {
     for (const c of cars) if (!c.alive && !c.lap) drawCar(c, '#8b9097', .35, big);
     for (const c of cars) if (c.alive && c !== L) drawCar(c, c.elite ? '#ffd21f' : '#5cc0f5', c.elite ? 1 : .8, big);
     if (L.alive) drawCar(L, '#ff3b36', 1, big);
   }
+}
+
+// ---------- Sürücü gözü: düz zemin üzerinde basit perspektif ----------
+const F = 600, CX = 600, HY = 285, EYE = 10, NEAR = 4;
+let cam = null, camCar = null, camSet = null, blend = null;
+const rel = (x, y) => [(x - cam.x) * cam.c + (y - cam.y) * cam.s, (y - cam.y) * cam.c - (x - cam.x) * cam.s];
+// Dünya noktalarını [x, y, yükseklik] ekrana yansıtıp geçerli yola ekler; kameranın arkasını kırpar
+function poly(pts) {
+  const q = pts.map(([x, y, z = 0]) => [...rel(x, y), z]), o = [];
+  for (let i = 0; i < q.length; i++) {
+    const a = q[i], b = q[(i + 1) % q.length], ia = a[0] >= NEAR, ib = b[0] >= NEAR;
+    if (ia) o.push(a);
+    if (ia !== ib) { const t = (NEAR - a[0]) / (b[0] - a[0]); o.push([NEAR, a[1] + (b[1]-a[1])*t, a[2] + (b[2]-a[2])*t]); }
+  }
+  o.forEach(([d, u, z], i) => cx[i ? 'lineTo' : 'moveTo'](CX + F*u/d, HY + F*(EYE - z)/d));
+  if (o.length) cx.closePath();
+}
+const face = (col, pts) => { cx.fillStyle = col; cx.beginPath(); poly(pts); cx.fill(); };
+// Araba koordinatlarında kutu; yalnızca kameraya bakan yüzler çizilir
+function box(c, x0, x1, y0, y1, z0, z1, top, side, end) {
+  const C = Math.cos(c.a), S = Math.sin(c.a), p = (x, y, z) => [c.x + x*C - y*S, c.y + x*S + y*C, z];
+  const ex = (cam.x - c.x)*C + (cam.y - c.y)*S, ey = (cam.y - c.y)*C - (cam.x - c.x)*S;
+  if (ex < x0) face(end, [p(x0,y0,z0), p(x0,y1,z0), p(x0,y1,z1), p(x0,y0,z1)]);
+  if (ex > x1) face(end, [p(x1,y0,z0), p(x1,y1,z0), p(x1,y1,z1), p(x1,y0,z1)]);
+  if (ey < y0) face(side, [p(x0,y0,z0), p(x1,y0,z0), p(x1,y0,z1), p(x0,y0,z1)]);
+  if (ey > y1) face(side, [p(x0,y1,z0), p(x1,y1,z0), p(x1,y1,z1), p(x0,y1,z1)]);
+  if (z1 < EYE) face(top, [p(x0,y0,z1), p(x1,y0,z1), p(x1,y1,z1), p(x0,y1,z1)]);
+}
+const SHADE = {};
+const shade = (hex, k) => SHADE[hex + k] ||= `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) * k | 0)})`;
+function car3(c, col) {
+  const a = shade(col, 1), b = shade(col, .78), d = shade(col, .6), k = ['#2a2c30', '#17181b', '#0e0f11'];
+  const parts = [[-11,-4,-8,-4.5,0,6,...k], [-11,-4,4.5,8,0,6,...k], [5,11,-7.5,-4.5,0,5.4,...k], [5,11,4.5,7.5,0,5.4,...k],
+    [-11,3,-4.4,4.4,1.4,5,a,b,d], [3,14,-2,2,1.6,3.8,a,b,d], [-9,-1,-1.8,1.8,5,7.6,a,b,d], [-14.5,-12,-7,7,6.4,8.4,a,b,d], [-14,-12.5,-.7,.7,2,6.4,...k], [13,15.5,-7.5,7.5,1,2,a,b,d]];
+  const C = Math.cos(c.a), S = Math.sin(c.a);
+  cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); poly([[-14,-8],[15,-8],[15,8],[-14,8]].map(([x, y]) => [c.x + x*C - y*S, c.y + x*S + y*C])); cx.fill();
+  parts.map(p => { const x = (p[0]+p[1])/2, y = (p[2]+p[3])/2; return [rel(c.x + x*C - y*S, c.y + x*S + y*C)[0], p]; }).sort((m, n) => n[0] - m[0]).forEach(([, p]) => box(c, ...p));
+  if (c.alive && c.th < -.1) box(c, -15, -14.4, -1.5, 1.5, 3, 5, '#ff2a2a', '#ff2a2a', '#ff2a2a');
+}
+function drawFov(L, now) {
+  // Araba değişince kamera yumuşakça geçer, yeni nesilde doğrudan başa döner
+  if (camCar !== L) { blend = cam && camSet === targetSet ? { x: cam.x, y: cam.y, a: cam.a, t: now } : null; camCar = L; camSet = targetSet; }
+  let x = L.x - Math.cos(L.a) * 3, y = L.y - Math.sin(L.a) * 3, a = L.a;
+  if (blend) {
+    const k = Math.min(1, (now - blend.t) / 450), e = k * k * (3 - 2*k), da = Math.atan2(Math.sin(a - blend.a), Math.cos(a - blend.a));
+    x = blend.x + (x - blend.x)*e; y = blend.y + (y - blend.y)*e; a = blend.a + da*e;
+    if (k === 1) blend = null;
+  }
+  cam = { x, y, a, c: Math.cos(a), s: Math.sin(a) };
+  const { P, T, K, N } = track, haze = night ? '20,34,48' : '214,232,238';
+  // Gökyüzü
+  let g = cx.createLinearGradient(0, 0, 0, HY);
+  g.addColorStop(0, night ? '#070d1c' : '#3f93d6'); g.addColorStop(1, night ? '#1c3044' : '#d6e8ee');
+  cx.fillStyle = g; cx.fillRect(0, 0, W, HY + 2);
+  const back = (step, f) => { for (let i = 0; i < step; i++) { let d = i / step * 2*Math.PI - a; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 1.1) f(CX + F*Math.tan(d), i); } };
+  if (night) { cx.fillStyle = '#dfe8ff'; back(220, (u, i) => cx.fillRect(u, (i * 97 % 230), i % 5 ? 1.6 : 3, i % 5 ? 1.6 : 3)); }
+  else { cx.fillStyle = 'rgba(255,255,255,.75)'; back(14, (u, i) => { const v = 70 + i*53 % 110; for (const [p, q, m] of [[0, 0, 60], [48, 8, 42], [-50, 9, 38]]) { cx.beginPath(); cx.ellipse(u + p, v + q, m, m*.32, 0, 0, 7); cx.fill(); } }); }
+  for (const [col, amp, k, o] of [[night ? '#14263a' : '#93b7c4', 34, 5, 0], [night ? '#0f2027' : '#6b9c86', 20, 9, 2]]) {
+    cx.fillStyle = col; cx.beginPath(); cx.moveTo(0, HY + 2);
+    for (let u = 0; u <= W; u += 12) { const q = a + Math.atan((u - CX) / F); cx.lineTo(u, HY - amp * (1.25 + .6*Math.sin(q*k + o) + .4*Math.sin(q*(k*2 + 1) + o*2))); }
+    cx.lineTo(W, HY + 2); cx.fill();
+  }
+  // Çim ve pist
+  cx.fillStyle = night ? '#12301f' : '#4f9a4a'; cx.fillRect(0, HY, W, H - HY);
+  cx.fillStyle = night ? '#183825' : '#5fa757'; cx.beginPath();
+  for (let v = -596; v < 1300; v += 88) poly([[-900, v], [W + 900, v], [W + 900, v + 44], [-900, v + 44]]);
+  cx.fill();
+  const vis = [];
+  for (let i = 0; i < N; i++) { const d = rel(...P[i])[0]; if (d > -50 && d < 1300) vis.push(i); }
+  const strip = (col, l, r, ok) => {
+    cx.fillStyle = col; cx.beginPath();
+    for (const i of vis) if (!ok || ok(i)) { const j = (i + 1) % N, p = P[i], q = P[j], t = T[i], u = T[j]; poly([[p[0]-t[1]*l, p[1]+t[0]*l], [p[0]-t[1]*r, p[1]+t[0]*r], [q[0]-u[1]*r, q[1]+u[0]*r], [q[0]-u[1]*l, q[1]+u[0]*l]]); }
+    cx.fill();
+  };
+  strip(night ? '#5c5138' : '#d9c48a', -HW - 7, HW + 7);
+  strip('#f4f4ef', -HW - 2, HW + 2);
+  strip(night ? '#2b2e33' : '#4a4d53', -HW, HW);
+  strip(night ? '#303339' : '#52555c', -HW, HW, i => i % 8 < 4);
+  const kerb = i => Math.abs(K[i]) > 1/210;
+  for (const s of [-1, 1]) { strip('#fff', s*(HW - 3), s*(HW + 5), i => kerb(i) && (i >> 1) % 2 === 0); strip('#d3161d', s*(HW - 3), s*(HW + 5), i => kerb(i) && (i >> 1) % 2); }
+  const at0 = (u, v, z) => [P[0][0] + T[0][0]*u - T[0][1]*v, P[0][1] + T[0][1]*u + T[0][0]*v, z];
+  for (let k = 0; k < 2; k++) for (let j = 0; j < 10; j++) face((k + j) % 2 ? '#111' : '#fff', [[0, 0], [6, 0], [6, 1], [0, 1]].map(([u, v]) => at0(k*6 - 6 + u, -HW + (j + v)*HW/5)));
+  if (night) {
+    g = cx.createRadialGradient(CX, 520, 20, CX, 520, 420); g.addColorStop(0, 'rgba(255,240,200,.3)'); g.addColorStop(1, 'rgba(255,240,200,0)');
+    cx.fillStyle = g; cx.fillRect(0, HY + 12, W, H);
+  }
+  // Rekor turun izi, yere çizilmiş şerit olarak
+  if (best && $('trace').checked) {
+    const p = best.path;
+    for (let i = 0; i + 5 < p.length; i += 3) {
+      const d = rel(p[i], p[i+1])[0]; if (d < -20 || d > 700) continue;
+      const dx = p[i+3] - p[i], dy = p[i+4] - p[i+1], l = Math.hypot(dx, dy) || 1, m = -dy/l*1.3, n = dx/l*1.3;
+      cx.globalAlpha = .8; face(`hsl(${Math.max(0, Math.min(1, (p[i+2] - 110) / 170)) * 52},100%,56%)`, [[p[i]+m, p[i+1]+n], [p[i+3]+m, p[i+4]+n], [p[i+3]-m, p[i+4]-n], [p[i]-m, p[i+1]-n]]);
+    }
+    cx.globalAlpha = 1;
+  }
+  g = cx.createLinearGradient(0, HY, 0, HY + 40); g.addColorStop(0, `rgba(${haze},.75)`); g.addColorStop(1, `rgba(${haze},0)`); cx.fillStyle = g; cx.fillRect(0, HY, W, 40);
+  // Ayakta duran her şey uzaktan yakına
+  const items = [], { trees, stand } = scenery();
+  for (const [tx, ty, r] of trees) {
+    const [d, u] = rel(tx, ty); if (d < 12 || d > 1100 || Math.abs(u) > d*1.15 + 40) continue;
+    items.push([d, () => {
+      const X = CX + F*u/d, k = F/d, Y = HY + EYE*k, ball = (p, q, m, f) => { cx.fillStyle = f; cx.beginPath(); cx.arc(X + p*r*k, Y - q*r*k, m*r*k, 0, 7); cx.fill(); };
+      cx.fillStyle = 'rgba(0,0,0,.2)'; cx.beginPath(); cx.ellipse(X + r*k*.3, Y, r*k, r*k*.16, 0, 0, 7); cx.fill();
+      cx.fillStyle = night ? '#241c14' : '#6a4a2f'; cx.fillRect(X - r*k*.12, Y - r*k*1.2, r*k*.24, r*k*1.2);
+      const [m, n, o] = night ? ['#0b2215', '#14351f', '#1d4629'] : ['#2c6b34', '#3c8440', '#5ba354'];
+      ball(-.45, 1.5, .7, m); ball(.45, 1.5, .7, m); ball(0, 2.15, .85, m); ball(-.15, 2.25, .62, n); ball(-.55, 1.65, .42, n); ball(-.3, 2.5, .3, o);
+    }]);
+  }
+  if (stand) {
+    const v = z => stand * z, slope = (u, t, h = 0) => at0(u, v(HW + 18 + t*34), 5 + t*26 + h);
+    items.push([Math.max(1, rel(...at0(0, v(HW + 35)))[0]), () => {
+      face(night ? '#6d7278' : '#c9cdd1', [at0(-70, v(HW+18), 0), at0(70, v(HW+18), 0), at0(70, v(HW+18), 5), at0(-70, v(HW+18), 5)]);
+      face(night ? '#565b61' : '#aeb3b8', [at0(-70, v(HW+18), 0), slope(-70, 0), slope(-70, 1), at0(-70, v(HW+52), 0)]);
+      face(night ? '#8d9299' : '#eceef0', [slope(-70, 0), slope(70, 0), slope(70, 1), slope(-70, 1)]);
+      for (let k = 4; k >= 0; k--) for (let i = 0; i < 22; i++) {
+        const [px, py, pz] = slope(-64 + i*6.1, k/5 + .1, 2.5), [d, u] = rel(px, py); if (d < 8) continue;
+        cx.fillStyle = ['#d3161d', '#1e62c9', '#ffd21f', '#fff', '#2b2e33'][(i*7 + k*3 + i*i) % 5]; cx.beginPath(); cx.arc(CX + F*u/d, HY + F*(EYE - pz)/d, 2.2*F/d, 0, 7); cx.fill();
+      }
+      face('#d3161d', [slope(-72, 1, 22), slope(72, 1, 22), at0(72, v(HW+18), 50), at0(-72, v(HW+18), 50)]);
+    }]);
+  }
+  // Başlangıç takı
+  items.push([rel(...P[0])[0], () => {
+    for (const s of [-1, 1]) face('#d8dadd', [at0(0, s*(HW+8), 0), at0(0, s*(HW+11), 0), at0(0, s*(HW+11), 46), at0(0, s*(HW+8), 46)]);
+    for (let j = 0; j < 20; j++) for (let k = 0; k < 2; k++) { const w = (HW + 11)/10, y0 = -HW - 11 + j*w; face((j + k) % 2 ? '#111' : '#fff', [at0(0, y0, 36 + k*5), at0(0, y0 + w, 36 + k*5), at0(0, y0 + w, 41 + k*5), at0(0, y0, 41 + k*5)]); }
+  }]);
+  for (const c of race ? race.cars : cars) {
+    if (c === L) continue;
+    const [d, u] = rel(c.x, c.y); if (d < 45 || d > 900 || Math.abs(u) > d*1.1 + 20) continue;
+    const dead = !c.alive && !c.lap; if (!c.alive && c.lap && !race) continue;
+    items.push([d, () => {
+      cx.globalAlpha = Math.min(1, (d - 45) / 20);
+      car3(c, dead ? '#8b9097' : c.col || (c.elite ? '#ffd21f' : '#5cc0f5'));
+      cx.globalAlpha = 1;
+      if (race && !c.lap) { cx.font = '700 26px "Saira Condensed",sans-serif'; cx.textAlign = 'center'; cx.lineWidth = 5; cx.strokeStyle = '#111'; cx.fillStyle = c.col; const X = CX + F*u/d, Y = HY - 8 - F*2/d; cx.strokeText('Nesil ' + c.g, X, Y); cx.fillText('Nesil ' + c.g, X, Y); }
+    }]);
+  }
+  items.sort((p, q) => q[0] - p[0]).forEach(i => i[1]());
+  if (L.alive && !blend && $('rays').checked) RAYS.forEach((r, i) => {
+    const e = [L.x + Math.cos(L.a + r)*L.ray[i], L.y + Math.sin(L.a + r)*L.ray[i]], [d, u] = rel(...e);
+    if (d < 10) return;
+    const X = CX + F*u/d, Y = HY + F*(EYE - 2)/d;
+    cx.strokeStyle = 'rgba(255,255,255,.5)'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(CX, 640); cx.lineTo(X, Y); cx.stroke();
+    cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(X, Y, 6, 0, 7); cx.fill();
+  });
+  cockpit(L);
+}
+function cockpit(L) {
+  const col = race ? L.col : '#e0262b', st = L.st;
+  // Ön tekerlekler direksiyonla döner
+  for (const s of [-1, 1]) {
+    cx.strokeStyle = '#17191c'; cx.lineWidth = 9; cx.beginPath(); cx.moveTo(CX + s*60, 600); cx.lineTo(CX + s*285, 585); cx.moveTo(CX + s*70, 650); cx.lineTo(CX + s*285, 610); cx.stroke();
+    cx.save(); cx.translate(CX + s*330, 600); cx.transform(1, st*.12, 0, 1, 0, 0);
+    const w = 92 + 26*Math.abs(st);
+    cx.fillStyle = '#101113'; cx.beginPath(); cx.roundRect(-w/2, -82, w, 190, 26); cx.fill();
+    cx.fillStyle = '#26282c'; cx.beginPath(); cx.roundRect(-w/2 + 12 + st*14, -78, w - 24, 182, 18); cx.fill();
+    cx.strokeStyle = '#101113'; cx.lineWidth = 4;
+    const roll = L.s * 3 % 38; for (let v = -70 + roll; v < 100; v += 38) { cx.beginPath(); cx.moveTo(-w/2 + 14, v); cx.lineTo(w/2 - 14, v); cx.stroke(); }
+    cx.restore();
+  }
+  // Burun
+  cx.fillStyle = shade(col, .72); cx.beginPath(); cx.moveTo(CX - 26, 478); cx.quadraticCurveTo(CX, 464, CX + 26, 478); cx.lineTo(CX + 135, H); cx.lineTo(CX - 135, H); cx.fill();
+  cx.fillStyle = col; cx.beginPath(); cx.moveTo(CX - 18, 476); cx.quadraticCurveTo(CX, 466, CX + 18, 476); cx.lineTo(CX + 80, H); cx.lineTo(CX - 80, H); cx.fill();
+  cx.fillStyle = '#fff'; cx.beginPath(); cx.moveTo(CX - 4, 472); cx.lineTo(CX + 4, 472); cx.lineTo(CX + 16, H); cx.lineTo(CX - 16, H); cx.fill();
+  // Kokpit kenarı ve direksiyon
+  cx.fillStyle = '#17191c'; cx.beginPath(); cx.moveTo(CX - 330, H); cx.quadraticCurveTo(CX - 210, 640, CX - 130, 652); cx.lineTo(CX + 130, 652); cx.quadraticCurveTo(CX + 210, 640, CX + 330, H); cx.fill();
+  cx.save(); cx.translate(CX, 636); cx.rotate(st * .7);
+  cx.fillStyle = '#2b2e33'; cx.beginPath(); cx.roundRect(-104, -46, 208, 100, 24); cx.fill();
+  cx.fillStyle = '#d3161d'; cx.beginPath(); cx.roundRect(-116, -50, 28, 108, 14); cx.roundRect(88, -50, 28, 108, 14); cx.fill();
+  cx.fillStyle = '#0b0c0e'; cx.beginPath(); cx.roundRect(-62, -30, 124, 66, 8); cx.fill();
+  for (let i = 0; i < 9; i++) { cx.fillStyle = i / 9 < L.v / VMAX ? i < 4 ? '#4be07a' : i < 7 ? '#ffd21f' : '#ff4038' : '#3d4147'; cx.beginPath(); cx.arc(-48 + i*12, -38, 4, 0, 7); cx.fill(); }
+  cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.font = '700 42px "Saira Condensed",sans-serif'; cx.fillText(Math.round(L.v * .9), 0, 10);
+  cx.font = '600 18px "Saira Condensed",sans-serif'; cx.fillStyle = L.th < 0 ? '#ff6b66' : '#4be07a'; cx.fillText(L.th < 0 ? 'FREN' : 'GAZ', 0, 29);
+  cx.restore();
+}
+let view = 'fov';
+const showFov = () => view === 'fov' && (race || speed > 0 || !playing);
+function draw(now) {
+  if (!bg) paintBg();
+  const L = best1();
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.setTransform(scale, 0, 0, scale, 0, 0);
+  if (showFov()) {
+    drawFov(L, now);
+    // Köşede kuş bakışı harita
+    const z = cv.clientWidth < 600 ? .34 : .27;
+    cx.save(); cx.translate(W - W*z - 16, 16); cx.scale(z, z); cx.beginPath(); cx.roundRect(0, 0, W, H, 36); cx.fillStyle = night ? '#12301f' : '#4f9a4a'; cx.fill(); cx.lineWidth = 10; cx.strokeStyle = '#fff'; cx.stroke(); cx.clip();
+    drawMap(L, z); cx.restore();
+  } else drawMap(L, 1);
   drawNet(L);
 }
 
@@ -458,6 +667,7 @@ function chart() {
   el.innerHTML = s;
 }
 function ui() {
+  for (const b of $('view').children) b.setAttribute('aria-pressed', b.dataset.v === view);
   $('fGen').textContent = gen; $('fBest').textContent = best ? sec(best.t) + ' sn' : '–'; $('fFin').textContent = lastFin;
   $('play').textContent = playing ? 'Duraklat' : 'Devam et';
   $('race').textContent = race ? 'Eğitime dön' : 'Şampiyonları yarıştır'; $('race').disabled = !race && champs.length < 2;
@@ -468,9 +678,9 @@ function ui() {
   chart();
 }
 function say() {
-  const L = leader(), pc = Math.max(0, Math.min(100, Math.round(L.far / track.len * 100)));
+  const L = best1(), pc = Math.max(0, Math.min(100, Math.round(L.far / track.len * 100)));
   $('say').textContent = race ? race.done ? 'Yarış bitti' : 'Eski ve yeni şampiyonlar aynı pistte' :
-    `${cars.filter(c => c.alive).length} araba pistte · ilerleme %${pc} · ${Math.round(L.v * .9)} km/sa`;
+    `${cars.filter(c => c.alive).length} araba pistte · ilerleme %${pc} · ${Math.round(L.v * .9)} km/sa` + (view === 'fov' && !showFov() ? ' · Turbo’da kuş bakışı' : '');
 }
 
 function resize() {
@@ -490,7 +700,7 @@ function frame(now) {
     else { acc += dt * sp; while (acc >= DT) { acc -= DT; ended = step() || ended; if (performance.now() - t0 > 25) { acc = 0; break; } } }
     if (ended) { ui(); if (now - (frame.saved || 0) > 2000) { frame.saved = now; save(); } }
   }
-  draw(); say(); requestAnimationFrame(frame);
+  draw(now); say(); requestAnimationFrame(frame);
 }
 
 $('speed').innerHTML = SPEEDS.map(([s, t]) => `<button data-s="${s}">${t}</button>`).join('');
@@ -502,8 +712,10 @@ $('race').onclick = () => race ? endRace() : startRace();
 $('mut').oninput = ui;
 $('track').onchange = e => { setTrack(e.target.value); endRace(); save(); };
 $('reset').onclick = () => { fresh(); endRace(); playing = true; ui(); save(); };
+$('view').onclick = e => { if (e.target.dataset.v) { view = e.target.dataset.v; cam = null; try { localStorage.setItem(KEY + '-v', view); } catch {} ui(); } };
 addEventListener('pagehide', save);
 
+try { if (localStorage.getItem(KEY + '-v') === 'map') view = 'map'; } catch {}
 if (!load()) { setTrack('Kıvrımlı vadi'); fresh(); }
 $('track').value = trackName; spawn(); theme(); resize(); ui();
 const ro = new ResizeObserver(resize); ro.observe(cv); ro.observe($('chart'));
