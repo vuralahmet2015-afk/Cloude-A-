@@ -41,6 +41,7 @@ label{display:block;margin-bottom:14px}label select,label input[type=range]{disp
 input{accent-color:#d3161d}input[type=range]{height:32px}
 label.ck{display:flex;gap:10px;align-items:center;min-height:44px;margin:0}.ck input{width:20px;height:20px;flex:none}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+section>.sub{margin-top:26px}#fileMsg{margin:10px 0 0;color:var(--ink)}
 #board{color:var(--on);max-width:640px;margin:0 auto 20px}
 #board div{display:grid;grid-template-columns:82px 1fr 92px;gap:10px;align-items:center;margin-top:5px;font-variant-numeric:tabular-nums}
 #board i{display:block;height:16px}#board span:last-child{text-align:right}
@@ -89,6 +90,10 @@ label.ck{display:flex;gap:10px;align-items:center;min-height:44px;margin:0}.ck i
     <label class="ck"><input id="rays" type="checkbox" checked>Duyuları göster</label>
     <label class="ck"><input id="trace" type="checkbox" checked>Rekor turun izini göster (kırmızı yavaş, sarı hızlı)</label>
     <div class="row"><button id="reset">Sıfırdan başlat</button></div>
+    <h2 class="sub">Eğitimi sakla</h2>
+    <p>Beyinler, rekorlar ve pist tek dosyada. Yüklemek şimdiki eğitimin yerine geçer.</p>
+    <div class="row"><button id="saveFile">Dosyaya kaydet</button><button id="openFile">Dosyadan yükle</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+    <p id="fileMsg" role="status"></p>
   </section>
 </div></main>
 
@@ -323,21 +328,25 @@ function setTrack(name, pts) {
   hist = []; champs = []; best = mine = null; lastFin = '–'; bg = null;
 }
 function fresh() { gen = 1; hist = []; champs = []; best = mine = null; lastFin = '–'; brains = Array.from({ length: +$('pop').value }, randomBrain); }
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ mine, gen, hist, trackName, pts: track.pts, lastFin, brains: brains.map(b => [...b]),
-    champs: champs.map(c => ({ ...c, brain: [...c.brain] })), best: best && { ...best, path: best.path.map(v => Math.round(v)) } })); } catch {}
+const state = () => JSON.stringify({ app: KEY, mine, gen, hist, trackName, pts: track.pts, lastFin, brains: brains.map(b => [...b]),
+  champs: champs.map(c => ({ ...c, brain: [...c.brain] })), best: best && { ...best, path: best.path.map(v => Math.round(v)) } });
+function save() { try { localStorage.setItem(KEY, state()); } catch {} }
+// Kayıt başka yerden gelebilir: her değer önce doğrulanıp sayıya çevrilir, bozuksa hiçbir şey değişmez
+function restore(text) {
+  const d = JSON.parse(text), bad = () => { throw Error('Geçersiz kayıt'); };
+  const num = v => typeof v === 'number' && isFinite(v) ? v : bad(), arr = (a, lo, hi) => Array.isArray(a) && a.length >= lo && a.length <= hi ? a : bad();
+  const brain = b => upgrade(arr(b, 90, NW).map(num)) || bad();
+  const pts = arr(d.pts, 4, 60).map(p => arr(p, 2, 2).map(v => num(v) >= 0 && v <= W ? v : bad()));
+  if (!trackOk(makeTrack(pts))) bad();
+  const n = { gen: num(d.gen), mine: d.mine ? num(d.mine) : null, brains: arr(d.brains, 4, 80).map(brain),
+    hist: arr(d.hist, 0, 1e6).map(h => ({ g: num(h.g), t: num(h.t), p: num(h.p) })),
+    champs: arr(d.champs, 0, 100).map(c => ({ g: num(c.g), sc: num(c.sc), t: num(c.t), brain: brain(c.brain) })),
+    best: d.best ? { t: num(d.best.t), g: num(d.best.g), path: arr(d.best.path, 0, 1e5).map(num) } : null };
+  setTrack(TRACKS[d.trackName] ? d.trackName : 'Rastgele', pts);
+  ({ gen, mine, brains, hist, champs, best } = n); lastFin = /^\d+\/\d+$/.test(d.lastFin) ? d.lastFin : '–';
+  $('pop').value = [20, 40, 80].includes(brains.length) ? brains.length : 40;
 }
-function load() {
-  try {
-    const d = JSON.parse(localStorage.getItem(KEY));
-    if (!d || !upgrade(d.brains[0])) return false;
-    setTrack(d.trackName, d.pts);
-    ({ gen, hist, best, lastFin } = d); mine = d.mine || null;
-    brains = d.brains.map(upgrade); champs = d.champs.map(c => ({ ...c, brain: upgrade(c.brain) }));
-    $('pop').value = [20, 40, 80].includes(brains.length) ? brains.length : 40;
-    return true;
-  } catch { return false; }
-}
+function load() { try { restore(localStorage.getItem(KEY)); return true; } catch { return false; } }
 
 function endGen() {
   const S = cars.slice().sort((a, b) => score(b, track) - score(a, track)), top = S[0], fin = cars.filter(c => c.lap).length;
@@ -650,6 +659,25 @@ $('mut').oninput = ui;
 $('track').onchange = e => { setTrack(e.target.value); endRace(); save(); };
 $('reset').onclick = () => { fresh(); endRace(); playing = true; ui(); save(); };
 $('view').onclick = e => { if (e.target.dataset.v) { view = e.target.dataset.v; try { localStorage.setItem(KEY + '-v', view); } catch {} ui(); } };
+// ---------- Dosyaya kaydet / dosyadan yükle ----------
+const tell = t => $('fileMsg').textContent = t, dl = window.claude?.use ? claude.use('downloads') : null;
+$('saveFile').onclick = async () => {
+  const filename = `nesil-yarisi-nesil-${gen}.json`, data = state();
+  if (!dl) { // Bilgisayardan açılan kopya: tarayıcının kendi indirmesi
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000); return tell(filename + ' indiriliyor.');
+  }
+  try {
+    const d = await dl; if (!d) return tell('Bu görünümde dosya kaydedilemiyor. Sayfayı claude.ai’da tarayıcıda aç.');
+    await d.save({ filename, data }); tell(filename + ' kaydedildi.');
+  } catch (e) { tell(e?.code === 'declined' ? 'Kaydetme iptal edildi.' : e?.code === 'rate_limited' ? 'Biraz bekleyip yeniden dene.' : 'Kaydedilemedi. Sayfayı bilgisayarda, tarayıcıda açıp yeniden dene.'); }
+};
+$('openFile').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { restore(await f.text()); $('track').value = trackName; endRace(); save(); tell(`${f.name} yüklendi: nesil ${gen}.`); }
+  catch { tell('Bu dosya bir yarış kaydı değil ya da bozuk. Şimdiki eğitimin değişmedi.'); }
+};
 addEventListener('pagehide', save);
 
 try { const v = localStorage.getItem(KEY + '-v'); if (['map', 'chase'].includes(v)) view = v; } catch {}
