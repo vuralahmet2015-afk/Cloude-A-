@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nesil nesil yarış</title>
+<meta name="claude:search" content="Tarayıcıda çalışan bir yapay zeka araba simülasyonu. Küçük sinir ağlarıyla sürülen arabalar genetik algoritmayla nesil nesil pisti daha hızlı tamamlamayı öğrenir. İzleyici pist seçer, hızı ve mutasyonu ayarlar, tur süresi grafiğini izler, eski nesillerin şampiyonlarını yarıştırır. Kuş bakışı çimenli yarış pisti; neuroevolution, self-driving car simulation.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Saira:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--grass:light-dark(#4f9a4a,#12301f);--on:light-dark(#0b200d,#eef6ea);--sheet:light-dark(#fff,#17191c);--ink:light-dark(#17191c,#f1f1ee);--dim:light-dark(#595d63,#a9adb3);--line:light-dark(#d4d6d8,#3a3e44);--red:light-dark(#d3161d,#ff5a55);--btn:light-dark(#fff,#24282d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--grass);color:var(--ink);font:16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.fig b{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4.4vw,46px)}h2{font-size:25px}
+p{margin:0}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(16px,2.5vw)}
+header{color:var(--on);display:flex;flex-wrap:wrap;gap:10px 36px;align-items:end;justify-content:space-between;padding-top:18px}
+.figs{display:flex;gap:28px}
+.fig{font-size:14px;line-height:1.2}.fig b{display:block;font-size:34px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#stage{display:block;margin:4px auto 0;width:min(100%,calc((100svh - 215px)*1.714),1240px);min-width:min(100%,560px);aspect-ratio:1200/700}
+#say{color:var(--on);text-align:center;min-height:1.5em;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding-block:10px 24px}
+button,select{font:600 16px Saira,system-ui,sans-serif;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 16px;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+button.go{background:#d3161d;border-color:#d3161d;color:#fff}
+:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px;padding:0 13px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--sheet)}
+main{background:var(--sheet)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:36px;padding-block:32px 44px}
+section>p{color:var(--dim);font-size:15px;margin:6px 0 12px}
+#chart,#net{display:block;width:100%;height:270px}
+#chart text{font-size:13px;fill:var(--dim)}
+label{display:block;margin-bottom:14px}label select,label input[type=range]{display:block;width:100%;margin-top:4px}
+input{accent-color:#d3161d}input[type=range]{height:32px}
+label.ck{display:flex;gap:10px;align-items:center;min-height:44px;margin:0}.ck input{width:20px;height:20px;flex:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+#board{color:var(--on);max-width:640px;margin:0 auto 20px}
+#board div{display:grid;grid-template-columns:82px 1fr 92px;gap:10px;align-items:center;margin-top:5px;font-variant-numeric:tabular-nums}
+#board i{display:block;height:16px}#board span:last-child{text-align:right}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Nesil nesil yarış</h1>
+  <div class="figs">
+    <div class="fig"><b id="fGen">1</b>nesil</div>
+    <div class="fig"><b id="fBest">–</b>rekor tur</div>
+    <div class="fig"><b id="fFin">0/40</b>önceki nesilde bitiren</div>
+  </div>
+</header>
+<div class="wrap">
+  <canvas id="stage" role="img" aria-label="Kuş bakışı yarış pisti ve yapay zeka arabaları"></canvas>
+  <p id="say" aria-live="off"></p>
+  <div class="bar">
+    <button id="play" class="go">Duraklat</button>
+    <div class="seg" id="speed" role="group" aria-label="Simülasyon hızı"></div>
+    <button id="skip">Nesli bitir</button>
+    <button id="race" disabled>Şampiyonları yarıştır</button>
+  </div>
+  <div id="board" hidden></div>
+</div>
+<main><div class="wrap cols">
+  <section>
+    <h2>En iyi tur süresi</h2>
+    <p id="chartNote">Her nesilde turu bitiren en hızlı araba. Aşağı indikçe hızlanıyor.</p>
+    <svg id="chart" role="img" aria-label="Nesillere göre en iyi tur süresi"></svg>
+  </section>
+  <section>
+    <h2>Öndeki arabanın beyni</h2>
+    <p>Yedi mesafe sensörü ve hız girer; direksiyon ve gaz/fren çıkar. Kırmızı pozitif, mavi negatif.</p>
+    <canvas id="net" role="img" aria-label="Öndeki arabanın sinir ağı"></canvas>
+  </section>
+  <section>
+    <h2>Pist ve evrim</h2>
+    <p>Pist değişince beyinler korunur: öğrendiklerini yeni pistte denerler.</p>
+    <label>Pist<select id="track"></select></label>
+    <label>Araba sayısı (sonraki nesilden itibaren)<select id="pop"><option>20</option><option selected>40</option><option>80</option></select></label>
+    <label>Mutasyon: <output id="mutOut"></output><input id="mut" type="range" min="5" max="100" value="35"></label>
+    <label class="ck"><input id="rays" type="checkbox" checked>Sensörleri göster</label>
+    <label class="ck"><input id="trace" type="checkbox" checked>Rekor turun izini göster (kırmızı yavaş, sarı hızlı)</label>
+    <div class="row"><button id="reset">Sıfırdan başlat</button></div>
+  </section>
+</div></main>
+
+<script id="sim">
+// ---------- Simülasyon çekirdeği (DOM kullanmaz) ----------
+const W = 1200, H = 700, HW = 34, DT = 1 / 60, STEP = 6;
+const RAYS = [-80, -45, -20, 0, 20, 45, 80].map(d => d * Math.PI / 180), RANGE = 350;
+const NI = RAYS.length + 1, NH = 8, NO = 2, NW = (NI + 1) * NH + (NH + 1) * NO;
+const VMAX = 400, ACC = 170, BRAKE = 380, GRIP = 360, RMIN = 42;
+
+const TRACKS = {
+  'Isınma turu': [[250,130],[600,95],[960,130],[1110,350],[960,570],[600,605],[250,570],[95,350]],
+  'Kıvrımlı vadi': [[170,130],[420,85],[600,190],[800,250],[930,110],[1100,170],[1110,400],[1000,590],[790,590],[680,440],[500,420],[400,570],[200,600],[90,400]],
+  'Firkete': [[230,85],[560,80],[900,80],[1070,110],[1125,195],[1070,280],[900,300],[660,270],[540,300],[500,365],[540,430],[660,450],[900,420],[1070,440],[1125,525],[1070,605],[900,625],[560,620],[230,615],[110,550],[100,450],[140,350],[100,250],[110,150]],
+  'Uzun gece': [[90,250],[130,120],[250,80],[360,140],[390,270],[490,340],[590,270],[620,140],[720,80],[830,130],[880,240],[1010,280],[1110,370],[1110,520],[1000,615],[860,580],[760,490],[640,480],[540,570],[400,615],[270,560],[210,460],[110,390]]
+};
+
+const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.2831853 * Math.random());
+
+function makeTrack(pts) {
+  // Kapalı Catmull-Rom eğrisi, sonra eşit aralıklı örnekler
+  const raw = [], n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const [a, b, c, d] = [-1, 0, 1, 2].map(o => pts[(i + o + n) % n]);
+    for (let j = 0; j < 40; j++) {
+      const t = j / 40;
+      raw.push([0, 1].map(k => .5 * (2*b[k] + (c[k]-a[k])*t + (2*a[k]-5*b[k]+4*c[k]-d[k])*t*t + (3*b[k]-a[k]-3*c[k]+d[k])*t*t*t)));
+    }
+  }
+  const cum = [0];
+  for (let i = 0; i < raw.length; i++) {
+    const p = raw[i], q = raw[(i + 1) % raw.length];
+    cum.push(cum[i] + Math.hypot(q[0] - p[0], q[1] - p[1]));
+  }
+  const len = cum[raw.length], N = Math.round(len / STEP), ds = len / N;
+  let P = [];
+  for (let i = 0, j = 0; i < N; i++) {
+    while (cum[j + 1] < i * ds) j++;
+    const f = (i * ds - cum[j]) / (cum[j + 1] - cum[j]), p = raw[j], q = raw[(j + 1) % raw.length];
+    P.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]);
+  }
+  const at = (A, i) => A[(i % N + N) % N];
+  const curv = P.map((_, i) => {
+    const a = at(P, i - 3), b = P[i], c = at(P, i + 3);
+    let d = Math.atan2(c[1]-b[1], c[0]-b[0]) - Math.atan2(b[1]-a[1], b[0]-a[0]);
+    return Math.atan2(Math.sin(d), Math.cos(d)) / (3 * ds);
+  });
+  // Başlangıç çizgisi: en düz bölge
+  let s0 = 0, low = 1e9;
+  for (let i = 0; i < N; i++) {
+    let s = 0;
+    for (let k = -8; k < 22; k++) s += Math.abs(at(curv, i + k));
+    if (s < low) { low = s; s0 = i; }
+  }
+  P = P.map((_, i) => at(P, i + s0));
+  const K = curv.map((_, i) => at(curv, i + s0));
+  const T = P.map((_, i) => { const a = at(P, i - 1), b = at(P, i + 1), l = Math.hypot(b[0]-a[0], b[1]-a[1]); return [(b[0]-a[0])/l, (b[1]-a[1])/l]; });
+  // Orta çizgiye uzaklık alanı: sensörler ve pist dışı kontrolü bunu okur
+  let g;
+  const C = 3, gw = Math.ceil(W / C) + 2, gh = Math.ceil(H / C) + 2, far = 90, R = far / C;
+  const build = () => {
+  g = new Float32Array(gw * gh).fill(far);
+  for (const [px, py] of P)
+    for (let y = Math.max(0, Math.ceil(py/C - R)); y <= Math.min(gh - 1, py/C + R); y++)
+      for (let x = Math.max(0, Math.ceil(px/C - R)); x <= Math.min(gw - 1, px/C + R); x++) {
+        const d = Math.hypot(x*C - px, y*C - py), i = y*gw + x;
+        if (d < g[i]) g[i] = d;
+      }
+  };
+  const dist = (x, y) => {
+    if (!g) build();
+    x /= C; y /= C;
+    if (!(x >= 0 && y >= 0 && x < gw - 1 && y < gh - 1)) return far;
+    const i = x | 0, j = y | 0, u = x - i, v = y - j, o = j*gw + i;
+    return (g[o]*(1-u) + g[o+1]*u)*(1-v) + (g[o+gw]*(1-u) + g[o+gw+1]*u)*v;
+  };
+  return { pts, P, T, K, N, ds, len, dist };
+}
+
+// Bölümler birbirine değmemeli, viraj arabanın dönebileceğinden dar olmamalı
+function trackOk(t) {
+  if (t.K.some(k => Math.abs(k) > 1 / 44)) return false;
+  for (let i = 0; i < t.N; i += 2) {
+    const [x, y] = t.P[i];
+    if (x < HW + 12 || y < HW + 12 || x > W - HW - 12 || y > H - HW - 12) return false;
+    for (let j = i + 26; j < t.N && j - i < t.N - 26; j += 2)
+      if (Math.hypot(t.P[j][0] - x, t.P[j][1] - y) < HW * 2 + 12) return false;
+  }
+  return true;
+}
+function randomTrack() {
+  for (let k = 0; k < 600; k++) {
+    const n = 9 + Math.random() * 5 | 0, pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i + Math.random() * .4) / n * 2 * Math.PI, r = .48 + Math.random() * .5;
+      pts.push([Math.round(600 + 530 * r * Math.cos(a)), Math.round(350 + 290 * r * Math.sin(a))]);
+    }
+    const t = makeTrack(pts);
+    if (trackOk(t)) return t;
+  }
+  return makeTrack(TRACKS['Isınma turu']);
+}
+
+const randomBrain = () => { const w = new Float32Array(NW).map(() => gauss() * .6); w[NW - 1] += .6; return w; };
+
+function newCar(brain, track, extra) {
+  const [x, y] = track.P[0], [tx, ty] = track.T[0];
+  return { brain, x, y, a: Math.atan2(ty, tx), v: 0, st: 0, th: 0, k: 0, s: 0, far: 0, farT: 0, t: 0,
+    alive: true, lap: 0, inp: new Float32Array(NI), hid: new Float32Array(NH), out: [0, 0], ray: new Float32Array(NI - 1), path: [], ...extra };
+}
+
+function sense(c, tr) {
+  for (let r = 0; r < RAYS.length; r++) {
+    const dx = Math.cos(c.a + RAYS[r]), dy = Math.sin(c.a + RAYS[r]);
+    let t = 0;
+    for (let i = 0; i < 36 && t < RANGE; i++) {
+      const s = HW - tr.dist(c.x + dx*t, c.y + dy*t);
+      if (s < 1) break;
+      t += s;
+    }
+    c.ray[r] = Math.min(t, RANGE); c.inp[r] = c.ray[r] / RANGE;
+  }
+  c.inp[NI - 1] = c.v / VMAX;
+}
+function think(c) {
+  const w = c.brain; let p = 0;
+  for (let h = 0; h < NH; h++) {
+    let s = 0;
+    for (let i = 0; i < NI; i++) s += w[p++] * c.inp[i] * 2;
+    c.hid[h] = Math.tanh(s + w[p++]);
+  }
+  for (let o = 0; o < NO; o++) {
+    let s = 0;
+    for (let h = 0; h < NH; h++) s += w[p++] * c.hid[h];
+    c.out[o] = Math.tanh(s + w[p++]);
+  }
+}
+function stepCar(c, tr) {
+  if (!c.alive) return;
+  sense(c, tr); think(c);
+  const [st, th] = c.out;
+  c.st += Math.max(-8*DT, Math.min(8*DT, st - c.st)); c.th = th;
+  c.v += (th > 0 ? th * ACC * (1 - c.v / VMAX) * 1.6 : th * BRAKE) * DT;
+  // Yol tutuşu sınırlı: hızlı girilen virajda araba dışa açılır
+  const want = c.st * c.v / RMIN, lim = GRIP / Math.max(c.v, 1), over = Math.abs(want) > lim;
+  c.slide = over && c.v > 120;
+  if (over) c.v -= 45 * DT;
+  c.v = Math.max(0, c.v);
+  c.a += Math.max(-lim, Math.min(lim, want)) * DT;
+  c.x += Math.cos(c.a) * c.v * DT; c.y += Math.sin(c.a) * c.v * DT; c.t += DT;
+  const q = k => { const p = tr.P[(k % tr.N + tr.N) % tr.N]; return (p[0]-c.x)**2 + (p[1]-c.y)**2; };
+  while (q(c.k + 1) < q(c.k)) c.k++;
+  while (q(c.k - 1) < q(c.k)) c.k--;
+  const m = (c.k % tr.N + tr.N) % tr.N;
+  c.s = c.k * tr.ds + (c.x - tr.P[m][0]) * tr.T[m][0] + (c.y - tr.P[m][1]) * tr.T[m][1];
+  if (Math.round(c.t / DT) % 3 === 0) c.path.push(c.x, c.y, c.v);
+  if (c.s > c.far + 8) { c.far = c.s; c.farT = c.t; }
+  if (c.s >= tr.len) { c.alive = false; c.far = tr.len; c.lap = c.t - Math.min(DT, (c.s - tr.len) / Math.max(c.v, 1)); }
+  else if (tr.dist(c.x, c.y) > HW - 4 || c.t - c.farT > 2 || c.s < -20) c.alive = false;
+}
+// Bitiremeyen mesafeyle, bitiren süreyle puanlanır; bitiren her zaman üsttedir
+const score = (c, tr) => c.lap ? 2 + 10 / c.lap : c.far / tr.len + .02 * c.far / tr.len / Math.max(c.t, 1);
+
+function breed(cars, tr, size, mut) {
+  const S = cars.slice().sort((a, b) => score(b, tr) - score(a, tr));
+  const next = S.slice(0, 2).map(c => c.brain), top = Math.max(4, S.length * .3 | 0);
+  const pick = () => S[Math.min(Math.random() * top | 0, Math.random() * top | 0)].brain;
+  const fine = S[0].lap ? .5 : 1; // Tur öğrenildikten sonra daha ince ayar
+  while (next.length < size) {
+    if (Math.random() < .04) { next.push(randomBrain()); continue; }
+    const a = pick(), b = Math.random() < .5 ? pick() : a, big = Math.random() < .2 ? 2 : Math.random() < .4 ? .3 : 1;
+    next.push(a.map((w, i) => {
+      let v = Math.random() < .5 ? w : b[i];
+      if (Math.random() < .18) v += gauss() * mut * fine * big;
+      return Math.max(-6, Math.min(6, v));
+    }));
+  }
+  return next;
+}
+</script>
+
+<script>
+{
+// ---------- Arayüz ----------
+const $ = id => document.getElementById(id), root = document.documentElement;
+const KEY = 'nesil-yarisi-1', sec = v => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const SPEEDS = [[1, '1×'], [3, '3×'], [10, '10×'], [0, 'Turbo']], COL = ['#ffd21f', '#ff4d4d', '#4db8ff', '#ffffff', '#ff9ad5', '#8ef0c0'];
+let track, trackName, brains, cars, gen, hist, champs, best, tick, speed = 3, playing = !matchMedia('(prefers-reduced-motion:reduce)').matches;
+let race = null, night = false, bg, scale = 1, lastFin = '–', acc = 0, prev = 0;
+
+const spawn = () => { cars = brains.map((b, i) => newCar(b, track, { elite: i < 1 && gen > 1 })); tick = 0; };
+function setTrack(name, pts) {
+  trackName = name;
+  track = pts ? makeTrack(pts) : name === 'Rastgele' ? randomTrack() : makeTrack(TRACKS[name]);
+  hist = []; champs = []; best = null; lastFin = '–'; bg = null;
+}
+function fresh() { gen = 1; hist = []; champs = []; best = null; lastFin = '–'; brains = Array.from({ length: +$('pop').value }, randomBrain); }
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ gen, hist, trackName, pts: track.pts, lastFin, brains: brains.map(b => [...b]),
+    champs: champs.map(c => ({ ...c, brain: [...c.brain] })), best: best && { ...best, path: best.path.map(v => Math.round(v)) } })); } catch {}
+}
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (!d || d.brains[0].length !== NW) return false;
+    setTrack(d.trackName, d.pts);
+    ({ gen, hist, best, lastFin } = d);
+    brains = d.brains.map(b => Float32Array.from(b)); champs = d.champs.map(c => ({ ...c, brain: Float32Array.from(c.brain) }));
+    $('pop').value = [20, 40, 80].includes(brains.length) ? brains.length : 40;
+    return true;
+  } catch { return false; }
+}
+
+function endGen() {
+  const S = cars.slice().sort((a, b) => score(b, track) - score(a, track)), top = S[0], fin = cars.filter(c => c.lap).length;
+  hist.push({ g: gen, t: top.lap, p: top.far / track.len });
+  lastFin = fin + '/' + cars.length;
+  const sc = score(top, track);
+  // Yalnızca ilerleme sağlayan nesillerin şampiyonu saklanır
+  if (!champs.length || sc > champs.at(-1).sc + 1e-9) {
+    champs.push({ g: gen, sc, t: top.lap, brain: top.brain });
+    if (champs.length > 60) champs.splice(1 + Math.random() * 40 | 0, 1);
+  }
+  if (top.lap && (!best || top.lap < best.t - 1e-6)) best = { t: top.lap, g: gen, path: top.path };
+  brains = breed(cars, track, +$('pop').value, $('mut').value / 100);
+  gen++; spawn();
+}
+function step() {
+  if (race) {
+    for (const c of race.cars) stepCar(c, track);
+    if (!race.done && race.cars.every(c => !c.alive)) { race.done = true; board(); }
+    return;
+  }
+  let live = 0, first = 0;
+  for (const c of cars) { stepCar(c, track); if (c.alive) live++; if (c.lap && (!first || c.lap < first)) first = c.lap; }
+  tick++;
+  if (!live || tick * DT > (first ? first + 5 : 60)) { endGen(); return true; }
+}
+
+function startRace() {
+  const n = Math.min(5, champs.length), pick = [...new Set(Array.from({ length: n }, (_, i) => Math.round(i * (champs.length - 1) / Math.max(1, n - 1))))];
+  race = { cars: pick.map((i, j) => newCar(champs[i].brain, track, { g: champs[i].g, col: COL[j] })) };
+  $('board').hidden = true; playing = true; ui();
+}
+function board() {
+  const S = race.cars.slice().sort((a, b) => score(b, track) - score(a, track)), slow = Math.max(...S.map(c => c.lap));
+  $('board').innerHTML = S.map(c => `<div><span>Nesil ${c.g}</span><i style="background:${c.col};width:${c.lap ? c.lap / slow * 100 : c.far / track.len * 100}%"></i><span>${c.lap ? sec(c.lap) + ' sn' : 'kaza, %' + Math.round(c.far / track.len * 100)}</span></div>`).join('');
+  $('board').hidden = false;
+}
+function endRace() { race = null; $('board').hidden = true; spawn(); ui(); }
+
+// ---------- Çizim ----------
+const cv = $('stage'), cx = cv.getContext('2d');
+function edge(g, side, off) { track.P.forEach((p, i) => { const t = track.T[i]; g[i ? 'lineTo' : 'moveTo'](p[0] - t[1]*side*off, p[1] + t[0]*side*off); }); }
+function paintBg() {
+  bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
+  const g = bg.getContext('2d'), { P, T, K, N, dist } = track;
+  g.scale(scale, scale);
+  // Biçilmiş çim şeritleri, kenarlara doğru yok olur
+  const gr = g.createLinearGradient(0, 0, W, 0), c = night ? '255,255,255' : '255,255,210', o = night ? .035 : .1;
+  gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(.15, `rgba(${c},${o})`); gr.addColorStop(.85, `rgba(${c},${o})`); gr.addColorStop(1, `rgba(${c},0)`);
+  g.fillStyle = gr;
+  for (let y = 20; y < H - 20; y += 88) g.fillRect(0, y, W, 44);
+  const loop = (w, s) => { g.beginPath(); P.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.lineWidth = w; g.strokeStyle = s; g.stroke(); };
+  g.lineJoin = 'round';
+  g.save(); g.translate(4, 6); loop(HW*2 + 12, 'rgba(0,0,0,.18)'); g.restore();
+  loop(HW*2 + 14, night ? '#5c5138' : '#d9c48a');
+  loop(HW*2 + 4, '#f4f4ef'); loop(HW*2, night ? '#2b2e33' : '#4a4d53'); loop(HW*1.1, night ? '#303339' : '#50535a');
+  // Viraj bordürleri
+  for (let i = 0; i < N; i++) if (Math.abs(K[i]) > 1/210) for (const s of [-1, 1]) {
+    const a = P[i], b = P[(i+1) % N], ta = T[i], tb = T[(i+1) % N], f = HW + 1;
+    g.beginPath(); g.moveTo(a[0]-ta[1]*s*f, a[1]+ta[0]*s*f); g.lineTo(b[0]-tb[1]*s*f, b[1]+tb[0]*s*f);
+    g.lineWidth = 7; g.strokeStyle = (i >> 1) % 2 ? '#d3161d' : '#fff'; g.stroke();
+  }
+  // Damalı başlangıç çizgisi
+  g.save(); g.translate(...P[0]); g.rotate(Math.atan2(T[0][1], T[0][0]));
+  for (let r = 0; r < 2; r++) for (let j = 0; j < 10; j++) { g.fillStyle = (r + j) % 2 ? '#111' : '#fff'; g.fillRect(r*6 - 6, -HW + j*HW/5, 6, HW/5); }
+  // Tribün: pistin boş tarafına
+  for (const s of [-1, 1]) {
+    const ok = [-75, -40, 0, 40, 75].every(u => [HW+20, HW+52].every(v => { const x = P[0][0] + T[0][0]*u - T[0][1]*s*v, y = P[0][1] + T[0][1]*u + T[0][0]*s*v; return dist(x, y) > HW + 14 && x > 8 && y > 8 && x < W-8 && y < H-8; }));
+    if (!ok) continue;
+    const y = s > 0 ? HW + 18 : -HW - 52;
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-66, y + 5, 140, 34);
+    g.fillStyle = night ? '#8d9299' : '#eceef0'; g.fillRect(-70, y, 140, 34);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 22; i++) { g.fillStyle = ['#d3161d', '#1e62c9', '#ffd21f', '#fff', '#2b2e33'][(i*7 + r*3 + i*i) % 5]; g.beginPath(); g.arc(-64 + i*6.1, y + 7 + r*10, 2.3, 0, 7); g.fill(); }
+    break;
+  }
+  g.restore();
+  // Ağaçlar
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, [sx, sy] = P[0];
+  for (let i = 0; i < 260; i++) {
+    const x = 20 + rnd() * (W - 40), y = 20 + rnd() * (H - 40), r = 9 + rnd() * 11;
+    if (dist(x, y) < HW + 22 + r || Math.hypot(x - sx, y - sy) < 135 || rnd() < .45) continue;
+    const dot = (dx, dy, q, f) => { g.fillStyle = f; g.beginPath(); g.arc(x + dx, y + dy, q, 0, 7); g.fill(); };
+    dot(6, 8, r, 'rgba(0,0,0,.2)'); dot(0, 0, r, night ? '#0b2215' : '#2c6b34'); dot(-r*.2, -r*.25, r*.7, night ? '#14351f' : '#3c8440'); dot(-r*.35, -r*.4, r*.34, night ? '#1d4629' : '#5ba354');
+  }
+}
+function drawCar(c, col, alpha, big) {
+  cx.save(); cx.globalAlpha = alpha; cx.translate(c.x, c.y); cx.rotate(c.a); cx.scale(big, big);
+  if (night && c.alive) { cx.fillStyle = 'rgba(255,240,190,.13)'; cx.beginPath(); cx.moveTo(10, 0); cx.lineTo(80, -22); cx.lineTo(80, 22); cx.fill(); }
+  cx.fillStyle = 'rgba(0,0,0,.28)'; cx.fillRect(-11, -4, 25, 13);
+  cx.fillStyle = '#121315'; for (const [x, y] of [[-10, -8], [-10, 4.5], [5, -7.5], [5, 4]]) cx.fillRect(x, y, 6, 3.5);
+  cx.fillStyle = col; cx.beginPath(); cx.moveTo(15, -1.5); cx.lineTo(4, -4); cx.lineTo(-4, -5.5); cx.lineTo(-12, -4); cx.lineTo(-12, 4); cx.lineTo(-4, 5.5); cx.lineTo(4, 4); cx.lineTo(15, 1.5); cx.fill();
+  cx.fillRect(12, -7, 3, 14); cx.fillRect(-15, -7, 3.5, 14);
+  cx.fillStyle = '#17191c'; cx.beginPath(); cx.ellipse(-1, 0, 4, 2.6, 0, 0, 7); cx.fill();
+  cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(-1.5, 0, 1.6, 0, 7); cx.fill();
+  if (c.alive && c.th < -.1) { cx.fillStyle = '#ff2a2a'; cx.fillRect(-17, -5, 2, 10); }
+  cx.restore();
+}
+const leader = () => { const L = race ? race.cars : cars; let b = null; for (const c of L) if (c.alive && (!b || c.s > b.s)) b = c; return b || L.reduce((a, c) => c.far > a.far ? c : a); };
+function draw() {
+  if (!bg) paintBg();
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(bg, 0, 0);
+  cx.setTransform(scale, 0, 0, scale, 0, 0);
+  if (best && $('trace').checked) {
+    const p = best.path; cx.lineWidth = 3; cx.lineCap = 'round';
+    for (let i = 0; i + 5 < p.length; i += 3) {
+      cx.strokeStyle = `hsl(${Math.max(0, Math.min(1, (p[i+2] - 110) / 170)) * 52},100%,56%)`; cx.globalAlpha = .75;
+      cx.beginPath(); cx.moveTo(p[i], p[i+1]); cx.lineTo(p[i+3], p[i+4]); cx.stroke();
+    }
+    cx.globalAlpha = 1;
+  }
+  const L = leader(), big = Math.max(1, 15 / (28 * cv.clientWidth / W));
+  if (L.alive && $('rays').checked) {
+    cx.lineWidth = 1.2; cx.strokeStyle = 'rgba(255,255,255,.6)'; cx.fillStyle = '#fff';
+    RAYS.forEach((r, i) => { const x = L.x + Math.cos(L.a + r) * L.ray[i], y = L.y + Math.sin(L.a + r) * L.ray[i]; cx.beginPath(); cx.moveTo(L.x, L.y); cx.lineTo(x, y); cx.stroke(); cx.beginPath(); cx.arc(x, y, 3, 0, 7); cx.fill(); });
+  }
+  if (race) for (const c of race.cars) {
+    drawCar(c, c.col, c.alive || c.lap ? 1 : .5, big);
+    const f = Math.max(17, 13 * W / cv.clientWidth); cx.font = `700 ${f}px "Saira Condensed",sans-serif`; cx.lineWidth = 4; cx.strokeStyle = '#111'; cx.fillStyle = c.col; cx.textAlign = 'center';
+    if (!c.lap) { cx.strokeText('Nesil ' + c.g, c.x, c.y - 16*big); cx.fillText('Nesil ' + c.g, c.x, c.y - 16*big); }
+  } else {
+    for (const c of cars) if (!c.alive && !c.lap) drawCar(c, '#8b9097', .35, big);
+    for (const c of cars) if (c.alive && c !== L) drawCar(c, c.elite ? '#ffd21f' : '#5cc0f5', c.elite ? 1 : .8, big);
+    if (L.alive) drawCar(L, '#ff3b36', 1, big);
+  }
+  drawNet(L);
+}
+
+const nv = $('net'), nx = nv.getContext('2d');
+let ink = '#111';
+function drawNet(c) {
+  const w = nv.clientWidth, h = nv.clientHeight, d = devicePixelRatio || 1;
+  if (nv.width !== Math.round(w*d) || nv.height !== Math.round(h*d)) { nv.width = Math.round(w*d); nv.height = Math.round(h*d); }
+  nx.setTransform(d, 0, 0, d, 0, 0); nx.clearRect(0, 0, w, h);
+  const X = [82, 82 + (w - 176) / 2, w - 94], y = (i, n) => h/2 + (i - (n-1)/2) * Math.min(33, h / n), pos = night ? '#ff6b66' : '#d3161d', neg = night ? '#5fb0ff' : '#1e62c9';
+  const wire = (x1, y1, x2, y2, v) => { const m = Math.min(1, Math.abs(v)); if (m < .06) return; nx.globalAlpha = .1 + m*.7; nx.lineWidth = .5 + m*2; nx.strokeStyle = v > 0 ? pos : neg; nx.beginPath(); nx.moveTo(x1, y1); nx.lineTo(x2, y2); nx.stroke(); };
+  let p = 0;
+  for (let j = 0; j < NH; j++) { for (let i = 0; i < NI; i++) wire(X[0], y(i, NI), X[1], y(j, NH), c.brain[p++] * c.inp[i] * .6); p++; }
+  const yo = k => h/2 + (k ? 48 : -48);
+  for (let o = 0; o < NO; o++) { for (let j = 0; j < NH; j++) wire(X[1], y(j, NH), X[2], yo(o), c.brain[p++] * c.hid[j] * .6); p++; }
+  const node = (x, yy, v, r) => { nx.globalAlpha = 1; nx.fillStyle = night ? '#17191c' : '#fff'; nx.beginPath(); nx.arc(x, yy, r, 0, 7); nx.fill(); nx.globalAlpha = Math.min(1, Math.abs(v)); nx.fillStyle = v > 0 ? pos : neg; nx.fill(); nx.globalAlpha = 1; nx.lineWidth = 1.3; nx.strokeStyle = ink; nx.stroke(); };
+  nx.font = '13px Saira,sans-serif'; nx.textBaseline = 'middle';
+  ['Sol 80°', 'Sol 45°', 'Sol 20°', 'Ön', 'Sağ 20°', 'Sağ 45°', 'Sağ 80°', 'Hız'].forEach((t, i) => { node(X[0], y(i, NI), c.inp[i], 7); nx.fillStyle = ink; nx.textAlign = 'right'; nx.fillText(t, X[0] - 14, y(i, NI)); });
+  for (let j = 0; j < NH; j++) node(X[1], y(j, NH), c.hid[j], 7);
+  const [s, t] = c.out;
+  [Math.abs(s) < .1 ? 'Düz' : s < 0 ? 'Sola kır' : 'Sağa kır', t >= 0 ? 'Gaz' : 'Fren'].forEach((n, o) => { node(X[2], yo(o), c.out[o], 11); nx.fillStyle = ink; nx.textAlign = 'left'; nx.fillText(n, X[2] + 18, yo(o) - 8); nx.fillText('%' + Math.round(Math.abs(c.out[o]) * 100), X[2] + 18, yo(o) + 9); });
+}
+
+function chart() {
+  const el = $('chart'), w = el.clientWidth, h = el.clientHeight, D = hist.filter(d => d.t);
+  if (!D.length) {
+    const p = hist.length ? Math.round(Math.max(...hist.map(d => d.p)) * 100) : 0;
+    el.innerHTML = `<line x1="0" x2="${w}" y1="${h-26}" y2="${h-26}" stroke="var(--line)"/><text x="${w/2}" y="${h/2 - 10}" text-anchor="middle">Henüz turu bitiren araba yok.</text><text x="${w/2}" y="${h/2 + 12}" text-anchor="middle">En iyi ilerleme: %${p}</text>`;
+    return;
+  }
+  const g0 = hist[0].g, g1 = Math.max(hist.at(-1).g, g0 + 5), lo = Math.min(...D.map(d => d.t)), hi = Math.max(...D.map(d => d.t)), pad = Math.max(.4, (hi - lo) * .12);
+  const X = g => 44 + (g - g0) / (g1 - g0) * (w - 60), Y = t => 14 + (hi + pad - t) / (hi - lo + 2*pad) * (h - 48);
+  const st = [.2, .5, 1, 2, 5, 10, 20].find(s => (hi - lo + 2*pad) / s <= 5) || 40; let s = '';
+  for (let t = Math.ceil((lo - pad) / st) * st; t <= hi + pad; t += st) s += `<line x1="44" x2="${w}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="36" y="${Y(t) + 4}" text-anchor="end">${t.toLocaleString('tr-TR', { maximumFractionDigits: 1 })}</text>`;
+  s += `<text x="44" y="${h - 6}">Nesil ${g0}</text><text x="${w}" y="${h - 6}" text-anchor="end">Nesil ${g1}</text>`;
+  s += `<polyline points="${D.map(d => X(d.g) + ',' + Y(d.t)).join(' ')}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  const e = D.at(-1), r = X(e.g) > w - 90;
+  s += `<circle cx="${X(e.g)}" cy="${Y(e.t)}" r="5" fill="var(--red)"/><text x="${X(e.g) + (r ? 4 : 10)}" y="${Y(e.t) - 11}" text-anchor="${r ? 'end' : 'start'}" style="fill:var(--ink);font-weight:600">${sec(e.t)} sn</text>`;
+  el.innerHTML = s;
+}
+function ui() {
+  $('fGen').textContent = gen; $('fBest').textContent = best ? sec(best.t) + ' sn' : '–'; $('fFin').textContent = lastFin;
+  $('play').textContent = playing ? 'Duraklat' : 'Devam et';
+  $('race').textContent = race ? 'Eğitime dön' : 'Şampiyonları yarıştır'; $('race').disabled = !race && champs.length < 2;
+  $('skip').disabled = !!race; $('mutOut').textContent = '%' + $('mut').value;
+  for (const b of $('speed').children) b.setAttribute('aria-pressed', +b.dataset.s === speed);
+  const D = hist.filter(d => d.t);
+  $('chartNote').textContent = D.length > 1 && D[0].t - best.t > .005 ? `Saniye. İlk biten turdan (nesil ${D[0].g}) bu yana ${sec(D[0].t - best.t)} sn hızlandı.` : 'Her nesilde turu bitiren en hızlı araba, saniye. Aşağı indikçe hızlanıyor.';
+  chart();
+}
+function say() {
+  const L = leader(), pc = Math.max(0, Math.min(100, Math.round(L.far / track.len * 100)));
+  $('say').textContent = race ? race.done ? 'Yarış bitti' : 'Eski ve yeni şampiyonlar aynı pistte' :
+    `${cars.filter(c => c.alive).length} araba pistte · ilerleme %${pc} · ${Math.round(L.v * .9)} km/sa`;
+}
+
+function resize() {
+  const d = Math.min(2, devicePixelRatio || 1), w = Math.round(cv.clientWidth * d);
+  if (!w) return;
+  cv.width = w; cv.height = Math.round(w * H / W); scale = w / W; bg = null; chart();
+}
+function theme() {
+  const m = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number); night = m[1] < (m[1] <= 1 ? .4 : 100);
+  ink = getComputedStyle(document.body).color; bg = null;
+}
+function frame(now) {
+  const dt = Math.min(.05, (now - prev) / 1000); prev = now;
+  if (playing) {
+    let ended = false; const t0 = performance.now(), sp = race ? 1 : speed;
+    if (!sp) while (performance.now() - t0 < 13) { for (let i = 0; i < 20; i++) ended = step() || ended; }
+    else { acc += dt * sp; while (acc >= DT) { acc -= DT; ended = step() || ended; if (performance.now() - t0 > 25) { acc = 0; break; } } }
+    if (ended) { ui(); if (now - (frame.saved || 0) > 2000) { frame.saved = now; save(); } }
+  }
+  draw(); say(); requestAnimationFrame(frame);
+}
+
+$('speed').innerHTML = SPEEDS.map(([s, t]) => `<button data-s="${s}">${t}</button>`).join('');
+$('track').innerHTML = [...Object.keys(TRACKS), 'Rastgele'].map(n => `<option value="${n}">${n === 'Rastgele' ? 'Rastgele pist' : n}</option>`).join('');
+$('speed').onclick = e => { if (e.target.dataset.s) { speed = +e.target.dataset.s; acc = 0; ui(); } };
+$('play').onclick = () => { playing = !playing; ui(); };
+$('skip').onclick = () => { endGen(); ui(); save(); };
+$('race').onclick = () => race ? endRace() : startRace();
+$('mut').oninput = ui;
+$('track').onchange = e => { setTrack(e.target.value); endRace(); save(); };
+$('reset').onclick = () => { fresh(); endRace(); playing = true; ui(); save(); };
+addEventListener('pagehide', save);
+
+if (!load()) { setTrack('Kıvrımlı vadi'); fresh(); }
+$('track').value = trackName; spawn(); theme(); resize(); ui();
+const ro = new ResizeObserver(resize); ro.observe(cv); ro.observe($('chart'));
+const mo = new MutationObserver(theme); mo.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme);
+requestAnimationFrame(t => { prev = t; frame(t); });
+}
+</script>
+</body>
+</html>
