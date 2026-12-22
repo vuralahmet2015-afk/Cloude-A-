@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nesil nesil yarış</title>
-<meta name="claude:search" content="Tarayıcıda çalışan bir yapay zeka araba simülasyonu. Küçük sinir ağlarıyla sürülen arabalar genetik algoritmayla nesil nesil pisti daha hızlı tamamlamayı öğrenir. İzleyici pist seçer, hızı ve mutasyonu ayarlar, tur süresi grafiğini izler, eski nesillerin şampiyonlarını yarıştırır. En iyi arabanın sürücü gözünden 3B görünüm, arkadan takip ve köşede kuş bakışı harita; neuroevolution, self-driving car simulation.">
+<meta name="claude:search" content="Tarayıcıda çalışan bir yapay zeka araba simülasyonu. Küçük sinir ağlarıyla sürülen arabalar genetik algoritmayla nesil nesil pisti daha hızlı tamamlamayı öğrenir. İzleyici pist seçer, hızı ve mutasyonu ayarlar, tur süresi grafiğini izler, eski nesillerin şampiyonlarını yarıştırır ya da klavye veya dokunmatik düğmelerle en iyi arabaya karşı kendisi sürer. En iyi arabanın sürücü gözünden 3B görünüm, arkadan takip ve köşede kuş bakışı harita; neuroevolution, self-driving car simulation.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Saira:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light dark;--grass:light-dark(#4f9a4a,#12301f);--on:light-dark(#0b200d,#eef6ea);--sheet:light-dark(#fff,#17191c);--ink:light-dark(#17191c,#f1f1ee);--dim:light-dark(#595d63,#a9adb3);--line:light-dark(#d4d6d8,#3a3e44);--red:light-dark(#d3161d,#ff5a55);--btn:light-dark(#fff,#24282d)}
@@ -20,6 +20,10 @@ header{color:var(--on);display:flex;flex-wrap:wrap;gap:10px 36px;align-items:end
 .fig{font-size:14px;line-height:1.2}.fig b{display:block;font-size:34px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #box{position:relative;overflow:hidden;border-radius:10px;margin:4px auto 0;width:min(100%,calc((100svh - 215px)*1.714),1240px);min-width:min(100%,560px);aspect-ratio:1200/700}
 #box canvas{position:absolute;inset:0;width:100%;height:100%}
+#pad{display:none;grid-template-columns:1fr 1fr 24px 1fr 1fr;gap:8px;margin-top:10px;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad button{min-height:84px;font-size:18px;touch-action:none;-webkit-touch-callout:none}#pad button:nth-of-type(2){margin-right:0}#pad svg{width:34px;height:34px;display:block;margin:auto;fill:currentColor}
+#pad .on{background:var(--ink);color:var(--sheet)}#pad [data-k=gas]{grid-column:5}#pad [data-k=brake]{grid-column:4}
+@media(any-pointer:coarse){.duel #pad{display:grid}}
 #say{color:var(--on);text-align:center;min-height:1.5em;font-weight:600}
 .bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding-block:10px 24px}
 button,select{font:600 16px Saira,system-ui,sans-serif;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 16px;cursor:pointer}
@@ -53,12 +57,14 @@ label.ck{display:flex;gap:10px;align-items:center;min-height:44px;margin:0}.ck i
 </header>
 <div class="wrap">
   <div id="box"><canvas id="gl" aria-hidden="true"></canvas><canvas id="stage" role="img" aria-label="En iyi arabanın gözünden, arkadan ya da kuş bakışı yarış pisti"></canvas></div>
+  <div id="pad"><button data-k="left" aria-label="Sola"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z"/></svg></button><button data-k="right" aria-label="Sağa"><svg viewBox="0 0 24 24"><path d="m8 4 10 8-10 8z"/></svg></button><button data-k="brake">Fren</button><button data-k="gas">Gaz</button></div>
   <p id="say" aria-live="off"></p>
   <div class="bar">
     <div class="seg" id="view" role="group" aria-label="Görünüm"><button data-v="fov">Sürücü gözü</button><button data-v="chase">Arkadan</button><button data-v="map">Kuş bakışı</button></div>
-    <button id="play" class="go">Duraklat</button>
+    <button id="play">Duraklat</button>
     <div class="seg" id="speed" role="group" aria-label="Simülasyon hızı"></div>
     <button id="skip">Nesli bitir</button>
+    <button id="duel" class="go" disabled>En iyiye karşı sür</button>
     <button id="race" disabled>Şampiyonları yarıştır</button>
   </div>
   <div id="board" hidden></div>
@@ -241,9 +247,16 @@ function think(c) {
     c.out[o] = Math.tanh(s + w[p++]);
   }
 }
+// Oyuncu: tuşlar aç/kapa olduğu için direksiyon, lastiğin tutabildiği en sert açıya kadar yumuşakça döner
+function steer(c) {
+  const k = c.keys, max = Math.min(1, RMIN * GRIP / Math.max(1, c.v * c.v)), to = ((k.right ? 1 : 0) - (k.left ? 1 : 0)) * max;
+  c.out[0] = c.st + Math.max(-6 * max * DT, Math.min(6 * max * DT, to - c.st));
+  if (Math.abs(c.st) > max) c.out[0] = Math.sign(c.st) * max;
+  c.out[1] = k.brake ? -1 : k.gas ? 1 : -.06;
+}
 function stepCar(c, tr) {
   if (!c.alive) return;
-  sense(c, tr); think(c);
+  if (c.keys) steer(c); else { sense(c, tr); think(c); }
   const [st, th] = c.out;
   c.st += Math.max(-8*DT, Math.min(8*DT, st - c.st)); c.th = th;
   c.v += (th > 0 ? th * ACC * (1 - c.v / VMAX) * 1.6 : th * BRAKE) * DT;
@@ -262,6 +275,14 @@ function stepCar(c, tr) {
   if (Math.round(c.t / DT) % 3 === 0) c.path.push(c.x, c.y, c.v);
   if (c.s > c.far + 8) { c.far = c.s; c.farT = c.t; }
   if (c.s >= tr.len) { c.alive = false; c.far = tr.len; c.lap = c.t - Math.min(DT, (c.s - tr.len) / Math.max(c.v, 1)); }
+  else if (c.keys) {
+    // Oyuncu pistten çıkınca elenmez: çim yavaşlatır; bariyere değer ya da çimde kalırsa piste geri konur
+    const d = tr.dist(c.x, c.y);
+    c.off = d > HW - 2 ? (c.off || 0) + DT : 0;
+    if (c.off) { c.slide = c.v > 40; c.v -= Math.max(0, c.v - 60) * 2.2 * DT; }
+    if (d > HW + 20 || c.off > 1.6) { [c.x, c.y] = tr.P[m]; c.a = Math.atan2(tr.T[m][1], tr.T[m][0]); c.v = 50; c.st = c.off = 0; }
+    if (c.t > 120) c.alive = false;
+  }
   else if (tr.dist(c.x, c.y) > HW - 4 || c.t - c.farT > 2 || c.s < -20) c.alive = false;
 }
 // Bitiremeyen mesafeyle, bitiren süreyle puanlanır; bitiren her zaman üsttedir
@@ -293,17 +314,17 @@ const $ = id => document.getElementById(id), root = document.documentElement;
 const KEY = 'nesil-yarisi-1', sec = v => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const SPEEDS = [[1, '1×'], [3, '3×'], [10, '10×'], [0, 'Turbo']], COL = ['#ffd21f', '#ff4d4d', '#4db8ff', '#ffffff', '#ff9ad5', '#8ef0c0'];
 let track, trackName, brains, cars, gen, hist, champs, best, tick, speed = 3, still = matchMedia('(prefers-reduced-motion:reduce)').matches, playing = !still;
-let race = null, night = false, bg, scale = 1, lastFin = '–', acc = 0, prev = 0;
+let mine = null, race = null, night = false, bg, scale = 1, lastFin = '–', acc = 0, prev = 0;
 
 const spawn = () => { cars = brains.map((b, i) => newCar(b, track, { elite: i < 1 && gen > 1 })); tick = 0; };
 function setTrack(name, pts) {
   trackName = name;
   track = pts ? makeTrack(pts) : name === 'Rastgele' ? randomTrack() : makeTrack(TRACKS[name]);
-  hist = []; champs = []; best = null; lastFin = '–'; bg = null;
+  hist = []; champs = []; best = mine = null; lastFin = '–'; bg = null;
 }
-function fresh() { gen = 1; hist = []; champs = []; best = null; lastFin = '–'; brains = Array.from({ length: +$('pop').value }, randomBrain); }
+function fresh() { gen = 1; hist = []; champs = []; best = mine = null; lastFin = '–'; brains = Array.from({ length: +$('pop').value }, randomBrain); }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ gen, hist, trackName, pts: track.pts, lastFin, brains: brains.map(b => [...b]),
+  try { localStorage.setItem(KEY, JSON.stringify({ mine, gen, hist, trackName, pts: track.pts, lastFin, brains: brains.map(b => [...b]),
     champs: champs.map(c => ({ ...c, brain: [...c.brain] })), best: best && { ...best, path: best.path.map(v => Math.round(v)) } })); } catch {}
 }
 function load() {
@@ -311,7 +332,7 @@ function load() {
     const d = JSON.parse(localStorage.getItem(KEY));
     if (!d || !upgrade(d.brains[0])) return false;
     setTrack(d.trackName, d.pts);
-    ({ gen, hist, best, lastFin } = d);
+    ({ gen, hist, best, lastFin } = d); mine = d.mine || null;
     brains = d.brains.map(upgrade); champs = d.champs.map(c => ({ ...c, brain: upgrade(c.brain) }));
     $('pop').value = [20, 40, 80].includes(brains.length) ? brains.length : 40;
     return true;
@@ -336,8 +357,9 @@ function endGen() {
 }
 function step() {
   if (race) {
+    if (race.wait > 0) { race.wait -= DT; return; }
     for (const c of race.cars) stepCar(c, track);
-    if (!race.done && race.cars.every(c => !c.alive)) { race.done = true; board(); }
+    if (!race.done && race.cars.every(c => !c.alive)) { race.done = true; if (race.duel) finishDuel(); board(); }
     return;
   }
   let live = 0, first = 0;
@@ -351,9 +373,49 @@ function startRace() {
   race = { cars: pick.map((i, j) => newCar(champs[i].brain, track, { g: champs[i].g, col: COL[j] })) };
   $('board').hidden = true; playing = true; ui();
 }
+// ---------- Oyuncu ile en iyi yapay zeka ----------
+const keys = { left: false, right: false, gas: false, brake: false };
+const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'brake' };
+const letGo = () => { for (const k in keys) keys[k] = false; for (const b of $('pad').children) b.classList.remove('on'); };
+function startDuel() {
+  const ch = champs.at(-1), ai = newCar(ch.brain, track, { g: ch.g, col: '#ffd21f' }), me = newCar(ch.brain, track, { keys, name: 'Sen', col: '#ff3b36' }), t = track.T[0];
+  // Yapay zeka öğrendiği yerden, sen hemen sağından başlarsın
+  me.x -= t[1] * 17; me.y += t[0] * 17;
+  letGo(); race = { cars: [ai, me], duel: true, wait: 3 }; targetSet = null; acc = 0;
+  $('board').hidden = true; playing = true; document.activeElement?.blur(); ui();
+  $('box').scrollIntoView({ block: 'nearest' });
+}
+function finishDuel() {
+  const [ai, me] = race.cars;
+  race.rec = me.lap && (!mine || me.lap < mine);
+  if (race.rec) { mine = me.lap; save(); }
+  race.msg = !me.lap ? 'Tur tamamlanmadı' : !ai.lap ? `Kazandın! Yapay zeka kaza yaptı, sen ${sec(me.lap)} sn` :
+    me.lap < ai.lap ? `Kazandın! ${sec(ai.lap - me.lap)} sn farkla` : `Yapay zeka kazandı, ${sec(me.lap - ai.lap)} sn farkla`;
+  if (mine) race.msg += race.rec ? ' · kendi rekorun!' : ` · rekorun ${sec(mine)} sn`;
+}
+function duelHud() {
+  const [ai, me] = race.cars, f = Math.max(30, 17 * W / cv.clientWidth), txt = (t, x, y, q, c = '#fff') => { cx.font = `700 ${q}px "Saira Condensed",sans-serif`; cx.lineWidth = q * .16; cx.lineJoin = 'round'; cx.strokeStyle = 'rgba(10,12,14,.85)'; cx.strokeText(t, x, y); cx.fillStyle = c; cx.fillText(t, x, y); };
+  cx.textAlign = 'left'; txt(sec(me.lap || me.t) + ' sn', 24, 14 + f, f * 1.25);
+  const d = Math.round((me.s - ai.s) * .19);
+  if (!race.done && race.wait <= 0) txt(!ai.alive && !ai.lap ? 'Rakip kaza yaptı' : ai.lap ? `Rakip bitirdi: ${sec(ai.lap)} sn` : d === 0 ? 'Yan yana' : Math.abs(d) + (d > 0 ? ' m öndesin' : ' m geridesin'), 24, 20 + f * 2.2, f, d >= 0 ? '#8df0a8' : '#ffb0ab');
+  cx.textAlign = 'center';
+  if (race.wait > 0) txt(Math.ceil(race.wait), W/2, 300, 190); else if (me.t < .8) txt('BAŞLA!', W/2, 280, 130, '#8df0a8');
+}
+addEventListener('keydown', e => {
+  if (!race?.duel || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
+  else if (e.code === 'KeyR' && !e.repeat) startDuel(); else if (e.code === 'Escape') endRace();
+});
+addEventListener('keyup', e => { if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = false; if (race?.duel) e.preventDefault(); } });
+addEventListener('blur', letGo);
+for (const b of $('pad').children) {
+  const set = v => e => { e.preventDefault(); keys[b.dataset.k] = v; b.classList.toggle('on', v); };
+  b.onpointerdown = e => { b.setPointerCapture(e.pointerId); set(true)(e); }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = set(false); b.oncontextmenu = e => e.preventDefault();
+}
+
 function board() {
   const S = race.cars.slice().sort((a, b) => score(b, track) - score(a, track)), slow = Math.max(...S.map(c => c.lap));
-  $('board').innerHTML = S.map(c => `<div><span>Nesil ${c.g}</span><i style="background:${c.col};width:${c.lap ? c.lap / slow * 100 : c.far / track.len * 100}%"></i><span>${c.lap ? sec(c.lap) + ' sn' : 'kaza, %' + Math.round(c.far / track.len * 100)}</span></div>`).join('');
+  $('board').innerHTML = S.map(c => `<div><span>${c.name || 'Nesil ' + c.g}</span><i style="background:${c.col};width:${c.lap ? c.lap / slow * 100 : c.far / track.len * 100}%"></i><span>${c.lap ? sec(c.lap) + ' sn' : 'kaza, %' + Math.round(c.far / track.len * 100)}</span></div>`).join('');
   $('board').hidden = false;
 }
 function endRace() { race = null; $('board').hidden = true; spawn(); ui(); }
@@ -431,6 +493,7 @@ function drawCar(c, col, alpha, big) {
 // İzlenen araba: önceki neslin en iyisi; o kaza yaparsa pistteki en öndeki
 let target = null, targetSet = null;
 function best1() {
+  if (race?.duel) return targetSet = race.cars, target = race.cars[1];
   const L = race ? race.cars : cars, lead = () => { let b = null; for (const c of L) if (c.alive && (!b || c.s > b.s)) b = c; return b; };
   if (targetSet !== L) { targetSet = L; target = race ? L.at(-1) : L[0].elite ? L[0] : null; }
   if (race && race.done) return target;
@@ -449,14 +512,14 @@ function drawMap(L, z) {
     cx.globalAlpha = 1;
   }
   const big = Math.max(1, (z < 1 ? 11 : 15) / (28 * z * cv.clientWidth / W));
-  if (z === 1 && L.alive && $('rays').checked) {
+  if (z === 1 && L.alive && !L.keys && $('rays').checked) {
     cx.lineWidth = 1.2; cx.strokeStyle = 'rgba(255,255,255,.6)'; cx.fillStyle = '#fff';
     RAYS.forEach((r, i) => { const x = L.x + Math.cos(L.a + r) * L.ray[i], y = L.y + Math.sin(L.a + r) * L.ray[i]; cx.beginPath(); cx.moveTo(L.x, L.y); cx.lineTo(x, y); cx.stroke(); cx.beginPath(); cx.arc(x, y, 3, 0, 7); cx.fill(); });
   }
   if (race) for (const c of race.cars) {
     drawCar(c, c.col, c.alive || c.lap ? 1 : .5, big);
     const f = Math.max(17, 13 * W / cv.clientWidth); cx.font = `700 ${f}px "Saira Condensed",sans-serif`; cx.lineWidth = 4; cx.strokeStyle = '#111'; cx.fillStyle = c.col; cx.textAlign = 'center';
-    if (!c.lap && z === 1) { cx.strokeText('Nesil ' + c.g, c.x, c.y - 16*big); cx.fillText('Nesil ' + c.g, c.x, c.y - 16*big); }
+    if (!c.lap && z === 1) { const n = c.name || 'Nesil ' + c.g; cx.strokeText(n, c.x, c.y - 16*big); cx.fillText(n, c.x, c.y - 16*big); }
   } else {
     for (const c of cars) if (!c.alive && !c.lap) drawCar(c, '#8b9097', .35, big);
     for (const c of cars) if (c.alive && c !== L) drawCar(c, c.elite ? '#ffd21f' : '#5cc0f5', c.elite ? 1 : .8, big);
@@ -480,13 +543,14 @@ function draw(now) {
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.setTransform(scale, 0, 0, scale, 0, 0);
   $('gl').style.visibility = on ? '' : 'hidden';
   if (on) {
-    S3.render({ L, list: race ? race.cars : cars, mode: view, best, trace: $('trace').checked, rays: $('rays').checked, race, now, dt: playing ? dt : 0, rate: race ? 1 : speed, still });
+    S3.render({ L, list: race ? race.cars : cars, mode: view, best, trace: $('trace').checked, rays: $('rays').checked && !race?.duel, race, duel: !!race?.duel, now, dt: playing ? dt : 0, rate: race ? 1 : speed, still });
     // Köşede kuş bakışı harita
     const z = cv.clientWidth < 600 ? .34 : .25;
     cx.save(); cx.translate(W - W*z - 16, 16); cx.scale(z, z); cx.beginPath(); cx.roundRect(0, 0, W, H, 36); cx.lineWidth = 12; cx.strokeStyle = '#fff'; cx.stroke(); cx.clip();
     drawMap(L, z); cx.restore();
   } else drawMap(L, 1);
-  drawNet(L);
+  if (race?.duel) duelHud();
+  drawNet(race?.duel ? race.cars[0] : L);
 }
 
 const nv = $('net'), nx = nv.getContext('2d');
@@ -540,6 +604,7 @@ function ui() {
   $('fGen').textContent = gen; $('fBest').textContent = best ? sec(best.t) + ' sn' : '–'; $('fFin').textContent = lastFin;
   $('play').textContent = playing ? 'Duraklat' : 'Devam et';
   $('race').textContent = race ? 'Eğitime dön' : 'Şampiyonları yarıştır'; $('race').disabled = !race && champs.length < 2;
+  $('duel').disabled = !champs.length; $('duel').textContent = race?.duel ? 'Tekrar yarış' : 'En iyiye karşı sür'; document.body.classList.toggle('duel', !!race?.duel);
   $('skip').disabled = !!race; $('mutOut').textContent = '%' + $('mut').value;
   for (const b of $('speed').children) b.setAttribute('aria-pressed', +b.dataset.s === speed);
   const D = hist.filter(d => d.t);
@@ -548,7 +613,7 @@ function ui() {
 }
 function say() {
   const L = best1(), pc = Math.max(0, Math.min(100, Math.round(L.far / track.len * 100)));
-  $('say').textContent = race ? race.done ? 'Yarış bitti' : 'Eski ve yeni şampiyonlar aynı pistte' :
+  $('say').textContent = race ? race.done ? race.msg || 'Yarış bitti' : race.duel ? matchMedia('(any-pointer:coarse)').matches ? 'Rakibin: nesil ' + race.cars[0].g : `Rakibin: nesil ${race.cars[0].g} · Ok tuşları ya da WASD ile sür · R baştan · Esc çıkış` : 'Eski ve yeni şampiyonlar aynı pistte' :
     `${cars.filter(c => c.alive).length} araba pistte · ilerleme %${pc} · ${Math.round(L.v * .9)} km/sa` + (view !== 'map' && !show3() ? S3 ? ' · Turbo’da kuş bakışı' : ' · 3B açılamadı' : '');
 }
 
@@ -579,6 +644,7 @@ $('track').innerHTML = [...Object.keys(TRACKS), 'Rastgele'].map(n => `<option va
 $('speed').onclick = e => { if (e.target.dataset.s) { speed = +e.target.dataset.s; acc = 0; ui(); } };
 $('play').onclick = () => { playing = !playing; ui(); };
 $('skip').onclick = () => { endGen(); ui(); save(); };
+$('duel').onclick = startDuel;
 $('race').onclick = () => race ? endRace() : startRace();
 $('mut').oninput = ui;
 $('track').onchange = e => { setTrack(e.target.value); endRace(); save(); };

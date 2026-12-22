@@ -294,7 +294,7 @@ function makeScene(canvas) {
       const dead = !c.alive && !c.lap, was = seen.get(c); seen.set(c, dead);
       if (dead && was === false) for (let i = 0; i < 8; i++) puff(c.x, 3, c.y, 15 + Math.random()*10);
       if (c !== L && !c.alive && c.lap && !s.race) continue;
-      if (c === L ? !chase : Math.hypot(c.x - pose.x, c.y - pose.z) < 36 || Math.hypot(c.x - L.x, c.y - L.y) < (s.race ? 9 : 24)) continue;
+      if (c === L ? !chase : Math.hypot(c.x - pose.x, c.y - pose.z) < (s.duel ? 11 : 36) || Math.hypot(c.x - L.x, c.y - L.y) < (s.race ? 9 : 24)) continue;
       if (n >= MAXCARS) break;
       M.makeRotationY(-c.a).setPosition(c.x, 0, c.y); bodies.setMatrixAt(n, M); bodies.setColorAt(n++, col.copy(lin(dead ? '#6f747a' : c.col || (c === L ? '#e0141c' : c.elite ? '#ffc400' : '#2f9be8'))));
       if (!dead && (c.th < -.1 || night)) lamps.setMatrixAt(lm++, M);
