@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Olay Ufku</title>
+<meta name="claude:search" content="Olay Ufku: a cinematic 3D browser game in Turkish. The player flies a small ship around a ray-traced black hole, collects light and dodges rocks, while years pass on Earth for every second spent near the horizon and messages from a child named Deniz keep arriving. Space flight, arcade runner, several endings, WebGL2 graphics, keyboard, mouse and touch.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fff4ea;--dim:#d9c3b8;--hot:#ffb27a;--ice:#a9dcff;--bad:#ff6a5c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#050307;color:var(--ink);font:400 17px/1.5 Jost,Futura,"Century Gothic",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.layer{position:fixed;inset:0;opacity:0;visibility:hidden;transition:opacity .8s,visibility .8s}
+.layer.on{opacity:1;visibility:visible}
+button{font-family:inherit;font-size:18px;font-weight:500;line-height:1;color:#1c0d08;background:var(--ink);border:0;border-radius:99px;padding:0 30px;height:52px;cursor:pointer;transition:background .2s,transform .2s}
+button:hover{background:var(--hot);transform:translateY(-1px)}
+button.q{background:rgba(255,244,234,.12);color:var(--ink);font-size:16px;height:44px;padding:0 20px}
+button.q:hover{background:rgba(255,244,234,.24)}
+:focus-visible{outline:2px solid var(--ice);outline-offset:3px}
+h1{font-weight:300;font-size:clamp(44px,min(10vw,17vh),124px);line-height:.95;margin:0 0 .18em;letter-spacing:-.025em}
+h2{font-weight:300;font-size:clamp(32px,5vw,54px);line-height:1.08;margin:0 0 .4em;letter-spacing:-.01em;text-wrap:balance}
+p{margin:0 0 1em;max-width:54ch}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#title{padding:clamp(20px,5vw,72px);display:flex;flex-direction:column;overflow:auto;touch-action:pan-y;background:linear-gradient(0deg,rgba(5,3,7,.92),rgba(5,3,7,.55) 38%,transparent 68%)}
+#title h1{margin-top:auto}#title>*{flex:none}
+#title p{font-size:clamp(17px,1.6vw,21px)}
+.keys{color:var(--dim);font-size:15px;margin:20px 0 0;max-width:80ch}
+#hud{pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.75)}
+#earth{position:absolute;left:max(20px,3vw);top:max(16px,2.4vw)}
+#yr{font-weight:300;font-size:clamp(34px,4.6vw,60px);line-height:1;font-variant-numeric:tabular-nums}
+#rate{color:var(--hot)}
+#bars{position:absolute;right:max(20px,3vw);top:max(20px,2.6vw);width:min(230px,38vw);display:grid;gap:9px;font-size:15px;line-height:1.1}
+#bars div{display:flex;justify-content:space-between}
+#bars i{display:block;height:4px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:4px}
+#bars b{display:block;height:100%;width:100%;background:var(--c);transform-origin:0 50%}
+#bars .low{color:var(--bad)}
+#msg{position:absolute;left:50%;bottom:max(24px,5vh);transform:translateX(-50%);width:min(620px,calc(100vw - 40px));text-align:center;font-size:clamp(18px,2vw,23px);line-height:1.35;opacity:0;transition:opacity .6s;min-height:3.6em;padding:14px 26px;background:radial-gradient(closest-side,rgba(5,3,7,.72),rgba(5,3,7,.45) 60%,transparent)}
+#msg small{display:block;color:var(--ice);font-size:15px;margin-bottom:2px}
+#goal{position:absolute;left:50%;top:20%;transform:translateX(-50%);width:min(560px,calc(100vw - 40px));text-align:center;font-size:clamp(19px,2.2vw,26px);opacity:0;transition:opacity .5s}
+#boost{position:absolute;right:22px;bottom:26px;width:92px;height:92px;padding:0;border-radius:50%;pointer-events:auto;display:none;background:rgba(5,3,7,.55);border:1.5px solid var(--ice);color:var(--ink);touch-action:none}
+#stick{position:absolute;width:110px;height:110px;margin:-55px;border:1.5px solid rgba(255,255,255,.35);border-radius:50%;display:none}
+#stick i{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;background:rgba(255,255,255,.5)}
+#pbtn{background:rgba(5,3,7,.5);position:absolute;left:max(20px,3vw);bottom:24px;pointer-events:auto}
+@media(pointer:coarse){#boost{display:block}#msg{bottom:136px}}
+.mid{touch-action:pan-y;display:grid;place-items:center;padding:24px;overflow:auto;background:radial-gradient(closest-side,rgba(5,3,7,.78),rgba(5,3,7,.35))}
+.mid>div{width:min(620px,100%)}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px;margin:26px 0 30px;padding:0}
+#stats dt{color:var(--dim);font-size:15px}#stats dd{margin:0;font-size:27px;font-weight:300;font-variant-numeric:tabular-nums}
+#write input{width:100%;height:58px;font:300 23px Jost,Futura,sans-serif;color:var(--ink);background:rgba(5,3,7,.45);border:0;border-bottom:2px solid var(--ice);padding:0 14px;margin:8px 0 20px;user-select:text;-webkit-user-select:text}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#050307;transition:opacity 1.6s;text-align:center;padding:24px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Kara delik etrafında uçuş"></canvas>
+
+<section id="title" class="layer">
+  <h1>Olay Ufku</h1>
+  <p>Yedi yaşındaki Deniz'e geri döneceğine söz verdin. Ama kara deliğe ne kadar yaklaşırsan, Dünya'da yıllar o kadar hızlı akar.</p>
+  <div class="row"><button id="go">Uçuşa başla</button><button class="q gfx"></button><button class="q snd"></button></div>
+  <p class="keys">Yön: WASD, ok tuşları ya da basılı tutup sürükle. İtki: boşluk veya Shift. Duraklat: Esc.<br>Sola kır: kara deliğe yaklaş. Parlak kristalleri topla, kayalardan kaç, diskin hemen üstünden süzülerek itki doldur.</p>
+</section>
+
+<section id="hud" class="layer">
+  <div id="earth"><div id="yr"></div><div id="age"></div><div id="rate"></div></div>
+  <div id="bars"></div>
+  <div id="goal" role="status"></div>
+  <div id="msg" aria-live="polite"><small></small><span></span></div>
+  <div id="stick"><i></i></div>
+  <button id="pbtn" class="q">Duraklat</button>
+  <button id="boost">İtki</button>
+</section>
+
+<section id="pause" class="layer mid"><div>
+  <h2>Duraklatıldı</h2><p>Merak etme, bu saatte Dünya'da da zaman durdu.</p>
+  <div class="row"><button id="resume">Devam et</button><button class="q gfx"></button><button class="q snd"></button><button class="q" id="quit">Ana ekran</button></div>
+</div></section>
+
+<section id="write" class="layer mid"><div>
+  <h2>Burada zaman bir yön. Geriye doğru tek bir cümle gönderebilirsin.</h2>
+  <form><label for="say">Yolculuğun başındaki kaptana</label>
+  <input id="say" maxlength="90" autocomplete="off" placeholder="Işığı topla. Sonra korkma: düş."><button>Gönder</button></form>
+</div></section>
+
+<section id="end" class="layer mid"><div>
+  <h2 id="eh"></h2><p id="ep"></p><dl id="stats"></dl>
+  <div class="row"><button id="again">Yeniden uç</button><button class="q" id="home">Ana ekran</button></div>
+  <p class="keys" id="found"></p>
+</div></section>
+
+<div id="load">Uzay-zaman bükülüyor…</div>
+
+<script id="common" type="x-shader">#version 300 es
+precision highp float; precision highp sampler2D; precision highp samplerCube;
+uniform vec3 uCam, uStar; uniform float uTime, uTunnel; uniform sampler2D uNoise; uniform samplerCube uSky;
+const float RIN=2.5, ROUT=11.5;
+float sat(float x){return clamp(x,0.,1.);}
+float hash(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+vec3 hash3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+float vnoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vnoise(p);p=p*2.03+vec3(7.1,3.3,1.7);a*=.5;}return s;}
+// Kara cisim ışıması, doğrusal renk
+vec3 bb(float T){T=clamp(T,900.,30000.)/100.;vec3 c;
+  c.r=T<66.?1.:1.2929*pow(T-60.,-.1332);
+  c.g=T<66.?.39*log(T)-.6318:1.1299*pow(T-60.,-.0755);
+  c.b=T>=66.?1.:(T<=19.?0.:.5432*log(T-10.)-1.1962);
+  c=clamp(c,0.,1.);return c*c;}
+float slabH(float r){return .028+.0085*r;}
+float serf(float x){return tanh(clamp(x*1.17,-6.,6.));}
+// Yörüngedeki gaz: ayrı hızlarda dönen halkalar, iki fazlı akış
+float gas(float r,float phi,float lod){
+  float w=1.7*pow(r,-1.5),T=26.,s=0.;
+  for(int k=0;k<2;k++){float a=fract(uTime/T+.5*float(k)),wt=1.-abs(2.*a-1.);
+    float ph=(phi+w*(a-.5)*T)/6.28318+float(k)*.37;
+    vec2 q=vec2(ph*2.,r*.27);
+    vec4 n=textureLod(uNoise,q,lod);
+    vec4 m=textureLod(uNoise,vec2(ph*7.+n.g*.12,r*1.05+n.r*.10),lod+1.);
+    vec4 f=textureLod(uNoise,vec2(ph*5.,r*3.7),lod+2.);
+    float d=n.r*.55+m.b*.33+f.r*.2;
+    s+=wt*d;}
+  return s;}
+// rgb: ışıma, a: yoğunluk. dir = ışının gittiği yön (kameradan dışarı)
+vec4 disc(vec3 p,vec3 dir,float lod){
+  float r=length(p.xz);
+  float edge=smoothstep(RIN,RIN+.55,r)*(1.-smoothstep(ROUT*.55,ROUT,r));
+  if(edge<=0.)return vec4(0);
+  float n=gas(r,atan(p.z,p.x),lod);
+  float d=smoothstep(.36,.80,n+.1*edge-.02);
+  d=(d*d*1.5+.03)*edge;
+  float v=min(.62,sqrt(.5/max(r-1.,.4)));
+  vec3 tv=vec3(p.z,0,-p.x)/r;
+  float g=sqrt(1.-v*v)/(1.+v*dot(tv,dir))*sqrt(max(0.,1.-1.15/r));
+  float T=pow(RIN/r,.62);
+  vec3 e=bb(6100.*T*mix(1.,g,.85)*(.82+.4*n))*pow(T,2.2)*pow(g,2.6)*(.25+5.2*d*d)*(.35+1.5*smoothstep(.35,.75,n));
+  return vec4(e,d*13.);}
+// Işın parçasının disk içinden geçiş kalınlığı (analitik)
+float slab(float y0,float y1,float len,float H){
+  float dy=y1-y0;
+  if(abs(dy)<H*.05){float y=(y0+y1)*.5/H;return len*exp(-y*y);}
+  return len*H*.886*(serf(y1/H)-serf(y0/H))/dy;}
+// Yakın nesneler ile kamera arasındaki gazın geçirgenliği
+float veil(vec3 w){ if(uTunnel>.5)return 1.;
+  float L=distance(w,uCam),y0=uCam.y,y1=w.y;float t=abs(y1-y0)<1e-4?1.:clamp(-y0/(y1-y0),0.,1.);
+  vec3 q=mix(uCam,w,t);float r=length(q.xz),e=smoothstep(RIN,RIN+.5,r)*(1.-smoothstep(ROUT*.55,ROUT,r));
+  float tr=exp(-slab(y0,y1,L,slabH(r))*e*5.);
+  vec3 d=(w-uCam)/L;float b=dot(-uCam,d);if(b>0.&&b<L&&length(uCam+d*b)<1.6)tr=0.;
+  return tr;}
+vec3 stars(vec3 d){vec3 c=vec3(0);
+  for(int k=0;k<2;k++){float S=k==0?64.:150.;vec3 q=d*S,i=floor(q),h=hash3(i+float(k)*17.);
+    if(h.x>(k==0?.955:.93)){vec3 o=(hash3(i+5.)-.5)*.5+.5+i;float l=length(cross(d,normalize(o)))*S;
+      float b=pow(h.y,9.)*22.+.22;c+=bb(2800.+h.z*h.z*16000.)*b*exp(-l*l*(k==0?190.:70.));}}
+  return c;}
+vec3 sky(vec3 d,float lod){return textureLod(uSky,d,lod).rgb;}
+vec3 tunnelEnv(vec3 d){float a=atan(d.y,d.x);float s=pow(.5+.5*sin(a*8.+d.z*5.+uTime*2.),6.);
+  return mix(vec3(.12,.3,.75),vec3(1.5,.75,.32),.5+.5*sin(d.z*3.+a*2.))*(.25+2.6*s);}
+// Yansımalar için sade ortam: gökyüzü, disk ve kara delik
+vec3 env(vec3 p,vec3 d,float rough){ if(uTunnel>.5)return tunnelEnv(d);
+  vec3 c=sky(d,rough*6.);c+=vec3(.9,1.5,2.6)*8.*pow(sat(dot(d,normalize(uStar-p))),900.);
+  float b=dot(-p,d);if(b>0.){float m=length(p+d*b);c=mix(c,vec3(0),1.-smoothstep(2.3,2.6,m));c+=vec3(2.,1.3,.8)*exp(-abs(m-2.62)*16.);}
+  float t=-p.y/d.y;if(t>0.&&t<40.){vec4 e=disc(p+d*t,d,1.+rough*5.+log2(1.+t));c=mix(c,e.rgb,1.-exp(-e.a*.35));}
+  return min(c,vec3(24));}
+void lights(vec3 p,out vec3 Ld,out vec3 Cd,out vec3 Ls,out vec3 Cs){
+  if(uTunnel>.5){Ld=normalize(vec3(-.4,-.5,1.));Cd=vec3(2.4,1.2,.5);Ls=normalize(vec3(.6,.8,.1));Cs=vec3(.5,1.1,2.4);return;}
+  float r=length(p);Ld=normalize(-p/r*1.1+vec3(0,-sign(p.y)*.75,0));Cd=vec3(1.,.62,.34)*26./(4.+r*1.1);
+  Ls=normalize(uStar-p);Cs=vec3(.55,.8,1.3)*1.7;}
+</script>
+
+<script id="fs-hole" type="x-shader">
+uniform mat3 uView;uniform vec2 uRes;uniform float uTan,uJit;uniform int uSteps;out vec4 o;
+void main(){
+  vec2 q=(gl_FragCoord.xy*2.-uRes)/uRes.y*uTan;
+  vec3 v=normalize(uView*vec3(q,1.)),p=uCam;
+  vec3 hh=cross(p,v);float h2=dot(hh,hh);
+  float tr=1.,trav=0.,cap=0.;vec3 col=vec3(0);
+  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uJit);
+  float starMin=1e9;
+  for(int i=0;i<uSteps;i++){
+    float r2=dot(p,p),r=sqrt(r2);
+    if(r<1.0){cap=1.;break;}
+    if(r>25.&&dot(p,v)>0.)break;
+    float R=length(p.xz);
+    float dt=.115*r;
+    if(R<ROUT+1.)dt=min(dt,.07+.5*abs(p.y)+.022*trav);
+    if(i==0)dt*=.3+.7*jit;
+    vec3 a=-1.5*h2*p/(r2*r2*r);
+    vec3 vm=v+a*dt*.5,np=p+vm*dt;
+    float nr2=dot(np,np);v=vm-.75*h2*np/(nr2*nr2*sqrt(nr2))*dt;
+    float len=length(np-p);
+    // disk
+    if(min(R,length(np.xz))<ROUT&&(p.y*np.y<0.||min(abs(p.y),abs(np.y))<.5)){
+      float dy=np.y-p.y;float t=clamp(abs(dy)<1e-4?jit:-p.y/dy,0.,1.);
+      t=clamp(t+(jit-.5)*min(1.,.08/max(abs(dy),.08)),0.,1.);
+      vec3 s=mix(p,np,t);float sr=length(s.xz),H=slabH(sr);
+      float od=slab(p.y,np.y,len,H);
+      if(od>1e-4){vec4 e=disc(s,normalize(v),clamp(log2(1.+trav*.55)-.6,0.,5.));
+        float A=1.-exp(-e.a*od);col+=tr*e.rgb*A;tr*=1.-A;}
+      if(tr<.004)break;
+    }
+    // sıcak pus
+    float hz=exp(-abs(np.y)*2.4)*smoothstep(1.,3.,R)*exp(-R*.3);
+    col+=tr*vec3(1.,.48,.22)*hz*len*.05;
+    // eşlik eden yıldız
+    vec3 sp=uStar-p;float tt=clamp(dot(sp,np-p)/(len*len),0.,1.);float sd=length(sp-(np-p)*tt);
+    if(sd<.85){vec3 n=normalize(p+(np-p)*tt-uStar);float mu=sqrt(max(0.,1.-sd*sd/.7225));
+      float g=textureLod(uNoise,n.xy*.6+uTime*.004,1.).r*.7+textureLod(uNoise,n.yz*1.7-uTime*.006,1.).b*.5;
+      col+=tr*vec3(.6,.82,1.35)*(6.+20.*g)*(.35+.65*mu);tr=0.;break;}
+    starMin=min(starMin,sd);
+    p=np;trav+=len;
+  }
+  col+=(1.-cap)*(vec3(.4,.65,1.3)*(.5*exp(-(starMin-.85)*3.)+.06/(1.+starMin*starMin)))*min(1.,tr+.1);
+  if(cap<.5&&tr>.004){vec3 d=normalize(v);col+=tr*(sky(d,0.)+stars(d));}
+  o=vec4(min(col,vec3(60)),1.);
+}</script>
+
+<script id="fs-tunnel" type="x-shader">
+uniform mat3 uView;uniform vec2 uRes;uniform float uTan,uJit,uFlow,uAge;uniform int uSteps;out vec4 o;
+void main(){
+  vec2 q=(gl_FragCoord.xy*2.-uRes)/uRes.y*uTan;
+  vec3 d=normalize(uView*vec3(q,1.)),p=uCam;vec3 col=vec3(0);
+  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uJit);
+  float t=.15+jit*.12;
+  for(int i=0;i<90;i++){
+    vec3 s=p+d*t;s.z+=uFlow;
+    float an=.35*sin(s.z*.045)+s.z*.02;float c=cos(an),n=sin(an);s.xy=mat2(c,-n,n,c)*s.xy;
+    vec2 ab=abs(s.xy);float shaft=1.75-max(ab.x,ab.y);
+    vec3 g=abs(fract(s*vec3(1.,1.,.5))-.5)/vec3(1.,1.,.5);
+    float bx=max(g.y,g.z),by=max(g.x,g.z),bz=length(g.xy);
+    float e1=max(min(bx,by),shaft),e2=max(bz,shaft);
+    vec3 id=floor(s*vec3(1.,1.,.5));float h=hash(id+.5);
+    float pulse=pow(.5+.5*sin(s.z*1.6-uTime*5.+h*40.),12.);
+    float fade=exp(-t*.075);
+    vec3 warm=mix(vec3(1.,.46,.17),vec3(1.,.7,.45),h),cold=vec3(.2,.5,1.2);
+    vec3 cc=mix(cold,warm,smoothstep(-.4,.6,sin(s.z*.11+h*1.5)));
+    col+=fade*cc*(.00035/(e1*e1+.00022)*.26+(.2+4.*pulse)*.0003/(e2*e2+.0002)*.42);
+    // yüzeylerde akan sayfalar
+    float sh=smoothstep(.12,.0,abs(shaft+.35));
+    col+=fade*cc*sh*.022*step(.45,textureLod(uNoise,vec2(s.z*.11+h,(ab.x>ab.y?s.y:s.x)*3.),0.).r);
+    float dd=min(min(e1,e2),max(.05,shaft));t+=clamp(dd*.55,.03,.55);
+    if(t>42.)break;
+  }
+  float l=max(0.,d.z);col+=vec3(1.4,1.25,1.1)*(pow(l,220.)*(1.+16.*uAge*uAge)+pow(l,14.)*.5*uAge*uAge);
+  o=vec4(min(col,vec3(40)),1.);
+}</script>
+
+<script id="fs-ship" type="x-shader">
+uniform mat3 uView,uShip;uniform vec2 uRes;uniform float uTan,uScale,uThr,uHit;uniform vec3 uPos,uF;uniform vec2 uNF;out vec4 o;
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float cone(vec3 p,float a,float b,float r1,float r2){float h=clamp((p.z-a)/(b-a),0.,1.);return length(p-vec3(0,0,mix(a,b,h)))-mix(r1,r2,h);}
+float box(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+vec2 U(vec2 a,vec2 b){return a.x<b.x?a:b;}
+vec2 map(vec3 p){
+  float ax=abs(p.x);vec3 m=vec3(ax,p.yz);
+  vec3 b=p*vec3(1.,1.35,1.);
+  float body=cone(b,-.62,1.12,.185,.018)*.8;
+  body=smin(body,cone((m-vec3(.13,-.03,0.))*vec3(1.,1.5,1.),-.72,.35,.1,.03)*.72,.12);
+  // kanat
+  vec3 w=m-vec3(.1,-.035,-.18);w.z+=w.x*.72;
+  float ch=mix(.34,.1,sat(w.x/.86));
+  float wing=max(box(w-vec3(.43,0,0),vec3(.43,.022-.013*sat(w.x),ch)),abs(w.z)*.09+abs(w.y)-.03)*.75;
+  body=smin(body,wing,.07);
+  vec3 f=m-vec3(.96,.05,-.86);f.z+=f.y*.6;f.x-=f.y*.25;
+  float fin=box(f,vec3(.008,.17,.12))*.8-.004;
+  body=min(body,fin);
+  // motorlar
+  vec3 e=m-vec3(.3,-.02,-.66);float er=length(e.xy);
+  float nac=max(abs(er-.088)-.017,abs(e.z)-.23);float cap=max(er-.1,abs(e.z-.2)-.07);
+  nac=min(nac,smin(cap,length(e-vec3(0,0,.2))-.1,.05));
+  vec2 r=vec2(body,1.);
+  r=U(r,vec2(nac*.9,2.));
+  r=U(r,vec2(max(er-.074,abs(e.z+.1)-.02),4.));
+  // halka
+  vec2 tq=vec2(length(p.xy)-.56,p.z+.1);float an=atan(p.y,p.x)+uTime*.8;
+  float ring=box(vec3(tq,0.),vec3(.016,.055,.1))-.008;ring+=.006*step(.93,cos(an*12.));
+  r=U(r,vec2(ring*.85,5.));
+  float ga=abs(tq.y)-.0;vec2 pe=p.xy;pe=abs(abs(pe.x)>abs(pe.y)?pe.yx:pe);
+  r=U(r,vec2(max(max(pe.x-.014,abs(p.z+.1)-.02),abs(length(p.xy)-.33)-.24)*.9,2.));
+  // kokpit
+  vec3 c=(p-vec3(0,.085,.36))*vec3(1.15,1.5,.42);
+  r=U(r,vec2((length(c)-.112)*.6,3.));
+  return r;}
+void main(){
+  vec2 q=(gl_FragCoord.xy*2.-uRes)/uRes.y*uTan;
+  vec3 wd=normalize(uView*vec3(q,1.));
+  mat3 inv=transpose(uShip);
+  vec3 ro=inv*(uCam-uPos)/uScale,rd=inv*wd;
+  float b=dot(ro,rd),c=dot(ro,ro)-1.9,h=b*b-c;if(h<0.)discard;h=sqrt(h);
+  float t=max(0.,-b-h),tm=-b+h;float px=uTan*2./uRes.y;
+  float md=1e9,mt=t;vec2 m=vec2(1);bool hit=false;
+  for(int i=0;i<90;i++){m=map(ro+rd*t);float k=m.x/t;if(k<md){md=k;mt=t;}
+    if(m.x<px*t*.35){hit=true;break;}t+=m.x;if(t>tm)break;}
+  float cov=hit?1.:1.-smoothstep(0.,1.2,md/px);
+  if(cov<.02)discard;if(!hit)t=mt;
+  vec3 p=ro+rd*t;m=map(p);vec2 e=vec2(max(.0012,px*t*.6),0);
+  vec3 n=normalize(vec3(map(p+e.xyy).x-map(p-e.xyy).x,map(p+e.yxy).x-map(p-e.yxy).x,map(p+e.yyx).x-map(p-e.yyx).x)+1e-7);
+  float ao=1.;for(int i=1;i<4;i++){float s=.05*float(i);ao-=(s-map(p+n*s).x)*2.2/float(i);}ao=clamp(ao,.15,1.);
+  vec3 N=uShip*n,W=uPos+uShip*p*uScale,V=-wd;
+  vec3 alb=vec3(.62,.6,.58);float met=.55,ro_=.3;vec3 em=vec3(0);
+  if(m.y<1.5){
+    vec2 g=vec2(p.z*5.,(abs(p.x)*1.+p.y)*7.);vec2 gi=floor(g),gf=fract(g);float hh=hash(vec3(gi,2.));
+    float ln=min(min(gf.x,1.-gf.x)/5.,min(gf.y,1.-gf.y)/7.);
+    alb*=.72+.4*hh;ro_=.2+.3*hh;alb*=mix(.35,1.,smoothstep(.001,.006,ln));
+    float st=step(.80,abs(p.x))+step(abs(p.z-.72),.045);alb=mix(alb,vec3(.95,.22,.06),sat(st));
+    if(abs(p.x)>.955&&p.y>.18)em=(p.x>0.?vec3(.2,2.,.7):vec3(3.,.2,.1))*(3.+6.*step(.6,fract(uTime*.8)));
+  }else if(m.y<2.5){alb=vec3(.22,.21,.22);met=.9;ro_=.25;}
+  else if(m.y<3.5){alb=vec3(.02,.03,.04);met=.0;ro_=.02;em=vec3(1.,.55,.25)*.12*smoothstep(.02,-.05,p.y-.11);}
+  else if(m.y<4.5){em=mix(vec3(.4,.9,2.4),vec3(2.4,1.6,1.2),uThr)*(9.+22.*uThr);}
+  else{alb=vec3(.75,.72,.68);met=.8;ro_=.18;float an=atan(p.y,p.x)+uTime*.8;
+    float win=step(.35,abs(fract(an*9.55)-.5)*1.+.0)*step(abs(p.z+.1),.016);em=vec3(2.2,1.35,.7)*win*1.3*step(.3,hash(vec3(floor(an*9.55),1.,4.)));}
+  vec3 Ld,Cd,Ls,Cs;lights(W,Ld,Cd,Ls,Cs);
+  float sh=1.;{vec3 l=inv*Ls;float s=.04;for(int i=0;i<12;i++){float k=map(p+l*s).x;sh=min(sh,10.*k/s);s+=clamp(k,.03,.2);if(sh<.02)break;}sh=sat(sh);}
+  vec3 dif=alb*(1.-met)*(Cd*sat(dot(N,Ld)*.6+.4)+Cs*sat(dot(N,Ls))*sh*1.4+vec3(.05,.045,.07));
+  vec3 F0=mix(vec3(.04),alb,met);float fr=pow(1.-sat(dot(N,V)),5.);vec3 F=F0+(max(vec3(1.-ro_),F0)-F0)*fr;
+  vec3 rf=reflect(wd,N);vec3 sp=env(W,rf,ro_)*F;
+  vec3 H=normalize(Ls+V);sp+=F*Cs*sh*pow(sat(dot(N,H)),mix(500.,40.,ro_))*8.;
+  H=normalize(Ld+V);sp+=F*Cd*pow(sat(dot(N,H)),30.)*.8;
+  vec3 col=(dif+sp)*ao+em;col=mix(col,vec3(6.,1.2,.5),uHit*.5*pow(1.-sat(dot(N,V)),1.5));
+  col=min(col,vec3(40));
+  float vl=veil(W);float z=dot(W-uCam,uF);
+  gl_FragDepth=(uNF.y+uNF.x-2.*uNF.x*uNF.y/z)/(uNF.y-uNF.x)*.5+.5;
+  float A=cov*vl;o=vec4(col*A,A);
+}</script>
+
+<script id="vs-mesh" type="x-shader">
+layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;uniform mat4 uVP;uniform mat3 uRot;uniform vec3 uPos,uSc;out vec3 W,N,L;
+void main(){L=aP;W=uPos+uRot*(aP*uSc);N=uRot*(aN/uSc);gl_Position=uVP*vec4(W,1.);}</script>
+
+<script id="fs-rock" type="x-shader">
+in vec3 W,N,L;uniform mat3 uRot;uniform float uSeed,uHeat,uFade;out vec4 o;
+float bh(vec3 p){return fbm(p*3.5+uSeed)*.6+abs(vnoise(p*9.+uSeed)-.5)*.35+vnoise(p*26.)*.05;}
+void main(){
+  float e=.012;vec3 n0=normalize(transpose(uRot)*N);float h=bh(L);
+  vec3 g=vec3(bh(L+vec3(e,0,0))-h,bh(L+vec3(0,e,0))-h,bh(L+vec3(0,0,e))-h)/e;
+  vec3 n=normalize(uRot*normalize(n0-(g-dot(g,n0)*n0)*.3));
+  vec3 V=normalize(uCam-W),Ld,Cd,Ls,Cs;lights(W,Ld,Cd,Ls,Cs);
+  vec3 alb=mix(vec3(.07,.055,.05),vec3(.20,.16,.14),smoothstep(.15,.8,h));
+  float cav=smoothstep(.15,.5,h);
+  vec3 c=alb*(Cd*sat(dot(n,Ld)*.8+.2)*1.3+Cs*sat(dot(n,Ls))*1.5+vec3(.05,.045,.07))*cav;
+  vec3 H=normalize(Ls+V);c+=Cs*pow(sat(dot(n,H)),30.)*.22*cav;
+  c+=pow(1.-sat(dot(n,V)),3.)*(Cd*.13+Cs*.08);
+  float cr=smoothstep(.075,.0,abs(fbm(L*2.4+uSeed*2.)-.48));
+  c+=vec3(5.,1.15,.2)*cr*cr*uHeat*(.6+.5*sin(uTime*3.+uSeed));
+  o=vec4(c,1.)*veil(W)*uFade;
+}</script>
+
+<script id="fs-gem" type="x-shader">
+in vec3 W,N,L;uniform vec3 uTint;uniform float uFade;out vec4 o;
+void main(){vec3 n=normalize(cross(dFdx(W),dFdy(W))),V=normalize(uCam-W);if(dot(n,V)<0.)n=-n;
+  float f=pow(1.-sat(dot(n,V)),3.);
+  vec3 c=env(W,reflect(-V,n),.05)*(.2+.8*f)*.8+uTint*(.6+3.2*pow(sat(dot(n,V)),4.)+2.*f);
+  vec3 r=refract(-V,n,.6);c+=uTint*2.5*pow(.5+.5*sin(dot(r,vec3(13.,9.,11.))+uTime*4.),6.);
+  o=vec4(c,1.)*veil(W)*uFade;}</script>
+
+<script id="vs-spark" type="x-shader">
+layout(location=0)in vec2 aQ;layout(location=1)in vec4 aA;layout(location=2)in vec3 aB;layout(location=3)in vec4 aC;
+uniform mat4 uVP;uniform vec2 uRes;uniform float uTan;out vec2 vQ;flat out float vL;out vec4 vC;
+void main(){vec4 a=uVP*vec4(aA.xyz,1.),b=uVP*vec4(aB,1.);vC=aC;vQ=vec2(0);vL=0.;
+  if(a.w<.04||b.w<.04){gl_Position=vec4(2,2,2,1);return;}
+  vec2 as=vec2(uRes.x/uRes.y,1.),sa=a.xy/a.w*as,sb=b.xy/b.w*as,d=sb-sa;float l=length(d);d=l>1e-5?d/l:vec2(1,0);
+  float w=aA.w/uTan/mix(a.w,b.w,aQ.x*.5+.5);float mn=2.2/uRes.y;if(w<mn){vC*=max(.12,w/mn);w=mn;}
+  vL=l/w;vQ=vec2(aQ.x>0.?vL+1.:-1.,aQ.y);
+  vec2 s=mix(sa,sb,aQ.x*.5+.5)+(d*aQ.x+vec2(-d.y,d.x)*aQ.y)*w;
+  vec4 m=aQ.x>0.?b:a;gl_Position=vec4(s/as*m.w,m.z,m.w);
+  vC*=veil(aA.xyz);}</script>
+<script id="fs-spark" type="x-shader">
+in vec2 vQ;flat in float vL;in vec4 vC;out vec4 o;
+void main(){vec2 p=vQ;p.x-=clamp(p.x,0.,vL);float d=length(p);float g=exp(-d*d*5.)*(1.-smoothstep(.8,1.,d));
+  if(vC.a>0.)g+=vC.a*(exp(-d*d*70.)*4.+exp(-abs(vQ.x)*26.)*exp(-abs(vQ.y)*3.)*.9*(1.-abs(vQ.y))+exp(-abs(vQ.y)*26.)*exp(-abs(vQ.x)*3.)*.9*max(0.,1.-abs(vQ.x)));
+  o=vec4(vC.rgb*max(g,0.),0.);}</script>
+
+<script id="fs-noise" type="x-shader">
+uniform vec2 uRes;out vec4 o;
+float pn(vec2 p,float P,float s){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);
+  #define G(a) (hash3(vec3(mod(i+a,P),s)).xy*2.-1.)
+  return .5+.9*mix(mix(dot(G(vec2(0)),f),dot(G(vec2(1,0)),f-vec2(1,0)),f.x),mix(dot(G(vec2(0,1)),f-vec2(0,1)),dot(G(vec2(1,1)),f-vec2(1,1)),f.x),f.y);}
+float pf(vec2 u,float P,float s){float a=.5,r=0.;for(int i=0;i<7;i++){r+=a*pn(u*P,P,s+float(i));P*=2.;a*=.52;}return r;}
+float rg(vec2 u,float P,float s){float a=.5,r=0.;for(int i=0;i<6;i++){r+=a*(1.-abs(2.*pn(u*P,P,s+float(i))-1.));P*=2.;a*=.5;}return r;}
+void main(){vec2 u=gl_FragCoord.xy/uRes;vec2 w=vec2(pf(u,4.,40.),pf(u,4.,60.))*.12;
+  o=vec4(sat((pf(u+w,4.,1.)-.5)*1.5+.5),pf(u,5.,20.),sat(pow(rg(u+w,5.,30.),2.2)*1.15),hash(vec3(gl_FragCoord.xy,3.)));}</script>
+
+<script id="fs-neb" type="x-shader">
+uniform vec2 uRes;uniform mat3 uView;out vec4 o;
+void main(){vec3 d=normalize(uView*vec3(gl_FragCoord.xy/uRes*2.-1.,1.));
+  vec3 q=d*2.1;vec3 w=vec3(fbm(q+3.),fbm(q+11.),fbm(q+23.));float n=fbm(q*1.3+w*2.4);float m=fbm(q*2.7+w*3.+9.);
+  vec3 ax=normalize(vec3(.35,.86,.38));float b=dot(d,ax)+(w.x-.5)*.35;float band=exp(-b*b*9.);
+  float dust=smoothstep(.42,.72,fbm(q*3.3+w*1.6+30.));
+  vec3 c=vec3(.004,.004,.008);
+  c+=band*mix(vec3(.10,.055,.085),vec3(.23,.15,.11),n)*pow(n*1.6,3.)*(1.-.88*dust);
+  c+=vec3(.02,.13,.17)*pow(sat(m*1.5-.42),3.)*2.4*(1.-.5*dust);
+  c+=vec3(.30,.035,.10)*pow(sat(n*1.6-.52),3.)*1.7*(.25+band);
+  float s=pow(vnoise(d*260.),14.)*band*(1.-dust);c+=vec3(1.,.85,.7)*s*1.6;
+  o=vec4(c,1.);}</script>
+
+<script id="fs-copy" type="x-shader">uniform sampler2D uT;uniform vec2 uRes;out vec4 o;
+void main(){o=textureLod(uT,gl_FragCoord.xy/uRes,0.);}</script>
+<script id="fs-down" type="x-shader">uniform sampler2D uT;uniform vec2 uRes;uniform float uFirst;out vec4 o;
+vec3 g(vec2 u){vec3 c=textureLod(uT,u,0.).rgb;return uFirst>.5?c/(1.+max(c.r,max(c.g,c.b))*.06):c;}
+void main(){vec2 u=gl_FragCoord.xy/uRes,p=1./uRes*.5;
+  vec3 c=g(u)*.5+(g(u+p*vec2(-1,-1))+g(u+p*vec2(1,-1))+g(u+p*vec2(-1,1))+g(u+p*vec2(1,1)))*.125;
+  o=vec4(min(c,vec3(50)),1);}</script>
+<script id="fs-up" type="x-shader">uniform sampler2D uT;uniform vec2 uRes;out vec4 o;
+void main(){vec2 u=gl_FragCoord.xy/uRes,p=1.1/uRes;vec3 c=vec3(0);
+  for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)c+=textureLod(uT,u+vec2(x,y)*p,0.).rgb*float((2-abs(x))*(2-abs(y)));o=vec4(c/16.,1);}</script>
+<script id="fs-final" type="x-shader">
+uniform sampler2D uT,uB,uS;uniform vec2 uRes,uFocus;uniform float uExp,uBlur,uCA,uGlitch,uWhite,uBlack,uSat;out vec4 o;
+vec3 aces(vec3 x){x=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*x;
+  x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081);
+  return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*x,0.,1.);}
+void main(){vec2 u=gl_FragCoord.xy/uRes;
+  if(uGlitch>.01){float l=floor(u.y*38.),k=hash(vec3(l,floor(uTime*24.),1.));u.x+=(k-.5)*.09*uGlitch*step(.72,k);}
+  vec2 c=u-uFocus;float e=dot(u-.5,u-.5);vec3 s=vec3(0);
+  int N=uBlur>.02?9:1;float j=hash(vec3(gl_FragCoord.xy,fract(uTime)*91.));
+  for(int i=0;i<N;i++){float k=N==1?0.:(float(i)+j)/float(N)*uBlur*.09*smoothstep(.02,.16,dot((u-vec2(.5,.42))*vec2(uRes.x/uRes.y,1.),(u-vec2(.5,.42))*vec2(uRes.x/uRes.y,1.)))*smoothstep(0.,.35,dot(c,c)*1.6);
+    vec2 q=u-c*k,a=(u-.5)*e*(.012*uCA);
+    s+=vec3(textureLod(uT,q-a,0.).r,textureLod(uT,q,0.).g,textureLod(uT,q+a,0.).b);}
+  s/=float(N);
+  vec3 b=textureLod(uB,u,0.).rgb;
+  s=mix(s,b,.11);
+  vec3 f=vec3(0);for(int i=-6;i<=6;i++){f+=textureLod(uS,u+vec2(float(i)*.035,0),0.).rgb*exp(-float(i*i)*.1);}
+  s+=max(f/5.6-.35,0.)*vec3(.35,.5,1.)*.05;
+  s*=uExp*(1.-e*.85);
+  float lu=dot(s,vec3(.21,.72,.07));s=mix(vec3(lu),s,uSat);
+  s=aces(s);s=pow(s,vec3(1./2.2));
+  s=mix(s,vec3(1.,.98,.95),uWhite)*(1.-uBlack);
+  s+=(hash(vec3(gl_FragCoord.xy,fract(uTime*7.)*100.))-.5)*.028;o=vec4(s,1);}</script>
+
+<script src="oyun.js"></script>
+</body>
+</html>
