@@ -55,7 +55,7 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); float dz=texelFetch(tD,q,0).r; if(d
  col+=alb*amb*aoC;
  // yansıtılan zemin ışığı: güneş alan araziden sıçrama
  col+=alb*vec3(1.06,.97,.84)*sun*max(L.y,0.)*sat(.5-.5*N.y)*.10*aoA*(.25+.75*terrSh(P+vec3(0,4,0)));
- if(uw<.5&&(r<.62||g.id==2.)){ vec3 Rf=reflect(-V,N); float so=sat(pow(nv+aoA,r*r*8.)-1.+aoA); vec3 e=envL(Rf,r*6.); col+=e*envB(f0,r,nv)*so; if(g.id==2.){ float fc=.04+.96*pow(1.-nv,5.); vec3 ec=envL(Rf,.6); col=col*(1.-fc*.7)+ec*fc*min(so*1.4,1.); vec3 H=normalize(L+V); if(d1>0.) col+=dGGX(sat(dot(N,H)),.012)*vSm(d1,nv,.012)*(.04+.96*pow(1.-sat(dot(V,H)),5.))*sun*sh*d1; } }
+ if(uw<.5&&(r<.62||g.id==2.)){ vec3 Rf=reflect(-V,N); float so=sat(pow(nv+aoA,r*r*8.)-1.+aoA); vec3 e=envL(Rf,r*6.); col+=e*envB(f0,r,nv)*so*(g.id==2.?.3:1.); if(g.id==2.){ float fc=.04+.42*pow(1.-nv,5.); vec3 ec=envL(Rf,.6); col=col*(1.-fc*.7)+ec*fc*min(so*1.4,1.); vec3 H=normalize(L+V); if(d1>0.) col+=dGGX(sat(dot(N,H)),.012)*vSm(d1,nv,.012)*(.04+.96*pow(1.-sat(dot(V,H)),5.))*sun*sh*d1; } }
  for(int i=0;i<8;i++){ if(i>=uLN) break; vec3 D=uLP[i].xyz-P; float d2=dot(D,D),R2=uLP[i].w*uLP[i].w; if(d2>R2) continue; float dl=sqrt(d2); D/=dl; float w=sat(1.-d2*d2/(R2*R2)); w=w*w/(d2+1.); if(uLD[i].w>-1.5) w*=smoothstep(uLD[i].w,uLD[i].w+.14*(1.-uLD[i].w)+.02,dot(-D,uLD[i].xyz)); float n=g.id==1.?sat(dot(N,D)*.6+.4):sat(dot(N,D)); col+=(alb/PI+.02*pow(sat(dot(N,normalize(D+V))),40.)*(1.-r))*uLC[i].rgb*w*n; }
  o=vec4(min(col,vec3(6e4)),1); }`.replace('uMisc2()', 'uMisc.w');
 // hava perspektifi + ışık huzmeleri + bulutlar

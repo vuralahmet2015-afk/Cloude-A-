@@ -15,7 +15,7 @@ P.build = () => {
   const body = G.mk(b => {
     b.mat(W, K.hull); const H = [[-4.34, .05, .34, .27, .20], [-4.26, .17, .43, .22, .10], [-4.1, .29, .50, .14, -.04], [-3.8, .42, .575, .05, -.21], [-3.4, .515, .63, -.02, -.36], [-2.9, .585, .69, -.08, -.49], [-2.3, .63, .735, -.12, -.575], [-1.6, .655, .765, -.14, -.62], [-.8, .66, .78, -.15, -.64], [0, .645, .775, -.15, -.64], [.7, .60, .76, -.14, -.62], [1.0, .575, .75, -.13, -.60], [1.001, .575, .75, -.13, -.60], [1.002, .565, .75, -.09, -.40], [1.8, .465, .725, .0, -.25], [2.6, .35, .72, .13, -.05], [3.4, .235, .735, .28, .15], [4.1, .13, .76, .43, .345], [4.5, .055, .77, .56, .50], [4.6, .01, .76, .64, .62]];
     const S = H.map(([z, w, yt, yc, yk]) => { const o = [], n = 12, ym = yc + (yt - yc) * .42; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI / 2; o.push([-w * Math.pow(Math.sin(a), .80), ym + (yt - ym) * Math.pow(Math.cos(a), .82), z]); } for (let i = 1; i <= 4; i++) { const t = i / 4; o.push([-w * (1 - .07 * t * t), G.mix(ym, yc, t), z]); } const c = o[o.length - 1]; o.push(c.slice()); for (let i = 1; i <= 5; i++) { const t = i / 5; o.push([c[0] * (1 - t), G.mix(yc, yk, Math.pow(t, .86)), z]); } const L = o.length; o.push(o[L - 1].slice()); for (let i = L - 2; i >= 0; i--) o.push([-o[i][0], o[i][1], z]); return o; });
-    b.loft(S, { cap0: true });
+    b.loft(S, { closed: true, cap0: true });
     // kokpit
     b.mat('#241812', K.leather).at([0, .755, -2.42], [0, 0, 0, 1], 1, b => b.torus(.40, .042, 40, 10, { sz: 1.4, sy: 1.1 }));
     b.mat('#3a2a1e', K.leather); b.grid(28, 5, (i, j) => { const a = i / 28 * 6.2832, k = j < 4 ? 1 : 0, y = j < 4 ? .77 - j * .17 : .26; return [Math.sin(a) * .395 * k, y, -2.42 + Math.cos(a) * .555 * k]; }, { closeU: true });
