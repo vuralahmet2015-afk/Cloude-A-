@@ -81,12 +81,13 @@ G.initGL = canvas => {
     r11g11b10f: [gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT], rgba8: [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], srgba8: [gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE], r8: [gl.R8, gl.RED, gl.UNSIGNED_BYTE], rg8: [gl.RG8, gl.RG, gl.UNSIGNED_BYTE],
     d24: [gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT], d32f: [gl.DEPTH_COMPONENT32F, gl.DEPTH_COMPONENT, gl.FLOAT], d16: [gl.DEPTH_COMPONENT16, gl.DEPTH_COMPONENT, gl.UNSIGNED_SHORT]
   };
-  if (!x.cbf) { F.rgba32f = F.rgba16f; F.r32f = F.r16f; F.rg32f = F.rg16f; F.r11g11b10f = F.rgba16f; }
+  // 32 bitlik hedefe çizemeyen cihaz: yalnız çizim hedefleri yarım duyarlığa iner, veri dokuları tam kalır
+  G.HF = x.cbf ? {} : { rgba32f: F.rgba16f, r32f: F.r16f, rg32f: F.rg16f, r11g11b10f: F.rgba16f };
   return gl;
 };
 // doku: {w,h,d,layers,fmt,filter:'linear'|'nearest'|'mip',wrap:'repeat'|'clamp',data,levels}
 G.tex = o => {
-  const gl = G.gl, t = gl.createTexture(), f = G.F[o.fmt || 'rgba8'], tgt = o.d ? gl.TEXTURE_3D : o.layers ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, dep = o.d || o.layers;
+  const gl = G.gl, t = gl.createTexture(), f = !o.data && !o.veri && G.HF[o.fmt] || G.F[o.fmt || 'rgba8'], tgt = o.d ? gl.TEXTURE_3D : o.layers ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, dep = o.d || o.layers;
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(tgt, t);
   const mip = o.filter === 'mip', lv = o.levels || (mip ? 1 + Math.floor(Math.log2(Math.max(o.w, o.h, o.d || 1))) : 1), near = o.filter === 'nearest';
   if (dep) gl.texStorage3D(tgt, lv, f[0], o.w, o.h, dep); else gl.texStorage2D(tgt, lv, f[0], o.w, o.h);

@@ -15,7 +15,7 @@ const vec2 VD[10]=vec2[](vec2(.316,0.),vec2(-.33,.302),vec2(.048,-.545),vec2(.40
 float csm(vec3 p,vec3 n,float nl,float jit){ float tex=1./uCsmP.x; for(int c=0;c<3;c++){ if(float(c)>=uCsmP.y) break; float ws=c==0?uCsmP.z:c==1?uCsmP.z*uCsmP.w:uCsmP.z*uCsmP.w*uCsmP.w; float tw=ws*2.*tex; vec3 q=p+n*tw*(1.1+1.6*(1.-nl)); vec3 s=(uCsm[c]*vec4(q,1)).xyz*.5+.5; if(all(greaterThan(s.xy,vec2(.012)))&&all(lessThan(s.xy,vec2(.988)))&&s.z<1.){ float a=jit*6.2831853,cs=cos(a),sn=sin(a); mat2 M=mat2(cs,sn,-sn,cs); float r=c==0?2.6:c==1?1.9:1.6,v=0.; for(int i=0;i<10;i++) v+=texture(tCSM,vec4(s.xy+M*VD[i]*r*tex,float(c),s.z-.0006*float(c+1))); v*=.1; float e=max(abs(s.x-.5),abs(s.y-.5))*2.; if(float(c)>=uCsmP.y-1.) v=mix(v,1.,smoothstep(.85,.97,e)); return v; } } return 1.; }
 `;
 const FS_LIN = `#include frame
-uniform sampler2D tD; in vec2 vUv; out vec4 o; void main(){ o=vec4(linZ(texelFetch(tD,ivec2(gl_FragCoord.xy),0).r)); }`;
+uniform sampler2D tD; in vec2 vUv; out vec4 o; void main(){ o=vec4(min(linZ(texelFetch(tD,ivec2(gl_FragCoord.xy),0).r),6.4e4)); }`;
 const FS_AO = `#include frame
 #include util
 uniform sampler2D tL,tG1; uniform vec2 uHS; in vec2 vUv; out vec4 o;

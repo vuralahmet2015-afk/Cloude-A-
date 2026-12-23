@@ -56,7 +56,7 @@ const FS_M = `#include frame
 uniform vec4 uCSh2;
 ${MARCH}
 uniform sampler2D tLq,tHist,tHD; uniform vec4 uMq; in vec2 vUv; layout(location=0) out vec4 o; layout(location=1) out vec4 oD;
-void main(){ float z=texelFetch(tLq,ivec2(gl_FragCoord.xy),0).r; vec4 c=uIVP*vec4(vUv*2.-1.,1.,1.); vec3 rd=normalize(c.xyz/c.w-uCam.xyz); float vz=dot(rd,-vec3(uV[0][2],uV[1][2],uV[2][2])); bool sky=z>8e4; float zm=sky?1e6:z/vz; float md; float j=ign(gl_FragCoord.xy,uTime.z); vec4 r=march(uCam.xyz,rd,zm,j,int(uMq.x),uMq.y,md); if(sky&&r.a>.02){ vec4 ci=cirrus(uCam.xyz,rd); r.rgb+=ci.rgb*r.a; r.a*=ci.a; if(md>29000.) md=min(md,30000.); } 
+void main(){ float z=texelFetch(tLq,ivec2(gl_FragCoord.xy),0).r; vec4 c=uIVP*vec4(vUv*2.-1.,1.,1.); vec3 rd=normalize(c.xyz/c.w-uCam.xyz); float vz=dot(rd,-vec3(uV[0][2],uV[1][2],uV[2][2])); bool sky=z>6.3e4; float zm=sky?1e6:z/vz; float md; float j=ign(gl_FragCoord.xy,uTime.z); vec4 r=march(uCam.xyz,rd,zm,j,int(uMq.x),uMq.y,md); if(sky&&r.a>.02){ vec4 ci=cirrus(uCam.xyz,rd); r.rgb+=ci.rgb*r.a; r.a*=ci.a; if(md>29000.) md=min(md,30000.); } 
  // zamansal birikim
  o=r; oD=vec4(md*.001,0,0,1); }`;
 const FS_T = `#include frame
