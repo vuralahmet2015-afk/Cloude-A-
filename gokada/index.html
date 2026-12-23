@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Gökada</title>
+<meta name="claude:search" content="Gökada, tarayıcıda çalışan bir deniz uçağı oyunudur. Oyuncu posta pilotu olur, takımadadaki köylere mektup taşır, halka parkurlarında uçar, nazar boncuğu toplar ve yeni yerler keşfeder. Dalgalı deniz, hacimli bulutlar, yanardağ, peri bacaları, gece ve yağmur gerçek zamanlı çizilir. Süre sınırı yoktur; klavye, fare, dokunmatik ekran ve oyun koluyla oynanır.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123340">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Righteous&display=swap">
+<link rel="stylesheet" href="css/stil.css">
+</head>
+<body>
+<canvas id="c" tabindex="-1" aria-label="Gökada oyun görüntüsü"></canvas>
+
+<div id="hud" hidden>
+  <div id="pusula"><canvas width="760" height="92" aria-hidden="true"></canvas></div>
+  <section id="gorev" aria-live="polite"></section>
+  <div id="kos" hidden></div>
+  <div id="isaretler" aria-hidden="true"></div>
+  <div id="bildirim" aria-live="polite"></div>
+  <div id="afis" aria-live="polite"></div>
+  <div id="istem"></div>
+  <div id="gosterge" aria-hidden="true"></div>
+  <button id="mini" type="button" aria-label="Haritayı aç"><canvas width="380" height="380"></canvas></button>
+  <nav id="kisayol" aria-label="Kısayollar"></nav>
+  <div id="dokunma" aria-hidden="true">
+    <div id="kol"><i></i></div>
+    <div id="dugmeler"><button id="dGaz1" type="button">Gaz +</button><button id="dGaz0" type="button">Gaz −</button><button id="dHamle" type="button">Hamle</button><button id="dFren" type="button">Fren</button></div>
+  </div>
+</div>
+
+<main id="baslik" hidden>
+  <div class="bs-ic">
+    <h1 id="logo"></h1>
+    <p>Deniz uçağıyla adalar arasında mektup taşı, keşfe çık, halkalardan geç. Süre sınırı yok.</p>
+    <div class="bs-dug"></div>
+  </div>
+</main>
+
+<div id="pano" hidden></div>
+<div id="foto" hidden></div>
+<div id="perde"></div>
+
+<div id="yukle">
+  <div class="yk-ic"><h1 id="yLogo">Gökada</h1><p id="yMetin">Adalar hazırlanıyor</p><div id="yCubuk"><i></i></div><p id="yIpucu"></p></div>
+</div>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#123340;color:#fff;font:18px sans-serif">Gökada için JavaScript açık olmalı.</p></noscript>
+
+<script src="data/dunya.js"></script>
+<script src="js/core.js"></script>
+<script src="js/world.js"></script>
+<script src="js/atmosphere.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/clouds.js"></script>
+<script src="js/ocean.js"></script>
+<script src="js/render.js"></script>
+<script src="js/build.js"></script>
+<script src="js/objects.js"></script>
+<script src="js/flora.js"></script>
+<script src="js/places.js"></script>
+<script src="js/plane.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/life.js"></script>
+<script src="js/input.js"></script>
+<script src="js/flight.js"></script>
+<script src="js/game.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/cizim.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/foto.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
