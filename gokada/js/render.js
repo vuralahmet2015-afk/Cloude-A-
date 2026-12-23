@@ -45,7 +45,7 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); float dz=texelFetch(tD,q,0).r; if(d
  vec3 col=vec3(0); vec3 alb=g.alb; float r=clamp(g.rough,.04,1.);
  if(g.id==3.){ o=vec4(alb*exp2(g.prm*10.-2.)*uMisc2(),1); return; }
  if(g.id==0.||g.id==2.) { metal=g.id==0.?g.prm:0.; f0=mix(f0,alb,metal); alb*=1.-metal; }
- float uw=0.; if(P.y<0.&&g.id==4.){ uw=1.; float dp=-P.y; vec3 K=vec3(.32,.062,.040); float sl=max(L.y,.18); vec3 Td=exp(-K*dp/sl); vec2 cu=P.xz-L.xz/sl*dp; float t=uTime.x; float ca=min(texture(tCaus,cu*.061+vec2(t*.017,t*.011)).r,texture(tCaus,cu*.047-vec2(t*.013,-t*.019)+.37).r); float cf=smoothstep(.05,1.2,dp)*exp(-dp*.10); sun*=Td*(1.+cf*(ca*4.6-.92))*.95; amb*=exp(-K*dp*1.25); }
+ float uw=0.; if(P.y<0.&&g.id==4.){ uw=1.; float dp=-P.y; vec3 K=vec3(.32,.062,.040); float sl=max(L.y,.18); vec3 Td=exp(-K*dp/sl); vec2 cu=P.xz-L.xz/sl*dp; float t=uTime.x; float cl=log2(max(distance(P,uCam.xyz)*2./(uRes.y*uP[1][1])*.061*float(textureSize(tCaus,0).x)*1.6,1.)); float ca=min(textureLod(tCaus,cu*.061+vec2(t*.017,t*.011),cl).r,textureLod(tCaus,cu*.047-vec2(t*.013,-t*.019)+.37,cl).r); float cf=smoothstep(.05,1.2,dp)*exp(-dp*.10); sun*=Td*(1.+cf*(ca*4.6-.92))*.95; amb*=exp(-K*dp*1.25); }
  float d1=max(nl,0.);
  if(g.id==1.){ // yaprak: sarmalı dağılım + arkadan geçen ışık
    float wr=max((nl+.38)/1.38,0.); wr*=wr; float vl=pow(sat(dot(V,-normalize(L+N*.35))),3.5); vec3 tc=pow(alb,vec3(.72))*vec3(1.15,1.12,.62); col+=alb/PI*sun*sh*wr*1.08+tc/PI*sun*sh*g.prm*(vl*1.5+.32*sat(-nl*.8+.25)); }
@@ -112,6 +112,8 @@ void main(){ vec2 uv=vUv,px=uO.zw; vec2 cc=uv-.5; float r2=dot(cc,cc); vec3 c;
  float vg=1.-uDof.z*smoothstep(.16,.86,r2*1.9); c*=vg;
  // ton eşleme + renk
  c=agx(c); { float l=dot(c,vec3(.2126,.7152,.0722)); vec3 sl=vec3(1.0),pw=vec3(uDof.x); c=pow(max(c*sl,0.),pw); l=dot(c,vec3(.2126,.7152,.0722)); c=l+(c-l)*uDof.y; } c=agxE(c); c=pow(max(c,0.),vec3(2.2)); c=pow(clamp(c,0.,1.),vec3(1./2.2));
+ // gece görüşü: loş yerlerde renk solar, maviye kayar
+ if(uFl.y>.01){ float l=lum(c); c=mix(c,vec3(l)*vec3(.70,.90,1.30),uFl.y*.42*(1.-smoothstep(.42,.80,l))); }
  // hafif gölge/ışık tonlaması
  float L=lum(c); c+=mix(vec3(-.006,.002,.014),vec3(.012,.004,-.012),smoothstep(.1,.75,L))*uDof.w;
  if(uFl.x>.5){ float l=lum(c); if(uFl.x<1.5){ c=mix(c,vec3(l),.10)*vec3(1.07,1.0,.88)+vec3(.012,.004,-.01); } else if(uFl.x<2.5){ c=mix(c,vec3(l),.22)*vec3(.90,1.0,1.10); } else if(uFl.x<3.5){ float g=dot(c,vec3(.42,.42,.16)); g=smoothstep(-.02,1.0,g); c=vec3(g)*vec3(1.01,1.,.975); } else if(uFl.x<4.5){ c=mix(c,vec3(l),.30); c=c*vec3(.90,.86,.76)+vec3(.105,.085,.075); c=mix(c,c*vec3(1.05,1.,.88),l); } }
@@ -166,6 +168,6 @@ R.after = (S) => { // G-buffer sonrası tüm aşamalar; S: {lights, sunS, lens, 
 R.post = (src, S) => {
   const gl = G.gl, T = R.T, P = R.P; let s = src; T.bl.forEach((b, i) => { G.pass(b, P.down, { tA: s, uT: [1 / s.w, 1 / s.h], uK: i ? 0 : 1 }); s = b; }); const n = T.bl.length; let u = T.bl[n - 1]; for (let i = n - 2; i >= 0; i--) { G.pass(T.bu[i], P.up, { tA: u, tB: T.bl[i], uT: [1 / u.w, 1 / u.h], uK: .62 }); u = T.bu[i]; }
   const li = R.lumI; G.pass(R.lum[1 - li], P.luma, { tA: T.bl[Math.min(3, n - 1)], tP: R.lum[li], uK: [1 - Math.exp(-(S.dt || .016) * 1.4), S.snap ? 1 : 0, 0, 0] }); R.lumI = 1 - li;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.ow, R.oh); const L = R.look; P.final.use({ tC: src, tB: u, tE: R.lum[R.lumI], uO: [R.ow, R.oh, 1 / R.ow, 1 / R.oh], uG: [L.bloom, L.exp, L.sharp, L.ca], uLens: S.lens || [0, 0, 0, 0], uSunS: S.sunS || [0, 0, 0], uDof: [L.contrast, L.sat, L.vig, L.tint], uPhoto: S.photo ? 1 : 0, uFl: [R.look.filt || 0, 0, 0, 0] }); G.quad();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.ow, R.oh); const L = R.look; P.final.use({ tC: src, tB: u, tE: R.lum[R.lumI], uO: [R.ow, R.oh, 1 / R.ow, 1 / R.oh], uG: [L.bloom, L.exp, L.sharp, L.ca], uLens: S.lens || [0, 0, 0, 0], uSunS: S.sunS || [0, 0, 0], uDof: [L.contrast, L.sat, L.vig, L.tint], uPhoto: S.photo ? 1 : 0, uFl: [R.look.filt || 0, G.atmo.night, 0, 0] }); G.quad();
 };
 })();

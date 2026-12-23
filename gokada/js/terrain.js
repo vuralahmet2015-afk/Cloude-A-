@@ -63,13 +63,14 @@ uniform sampler2D tH32; uniform vec2 uTer; out vec3 vW; out vec4 vC,vPv;
 float hh(vec2 g){ vec2 f=fract(g); ivec2 i=ivec2(floor(g)),s=textureSize(tH32,0)-1; float a=texelFetch(tH32,clamp(i,ivec2(0),s),0).r; if(f.x+f.y<1e-4) return a; float b=texelFetch(tH32,clamp(i+ivec2(1,0),ivec2(0),s),0).r,c=texelFetch(tH32,clamp(i+ivec2(0,1),ivec2(0),s),0).r,d=texelFetch(tH32,clamp(i+ivec2(1,1),ivec2(0),s),0).r; return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
 void main(){ vec2 g=aI.xy+aP*aI.z; vec2 w=(g+.5)*uTer.x-${W.H}.; float y=hh(g); float d=distance(vec3(w.x,y,w.y),uCam.xyz); float k=clamp((d-aM.x)/(aM.y-aM.x),0.,1.); vec2 od=fract(aP*.5)*2.; g-=od*aI.z*k; w=(g+.5)*uTer.x-${W.H}.; y=hh(g); vec3 p=vec3(w.x,y,w.y); vW=p; gl_Position=uVP*vec4(p,1); vC=uVPn*vec4(p,1); vPv=uPVP*vec4(p,1); }`;
 G.chunks.terrainMat = `
-uniform sampler2D tNrm,tMask,tBio,tAO; uniform sampler2DArray tAlb,tMN; uniform float uBias;
+uniform sampler2D tNrm,tMask,tBio,tAO; uniform sampler2DArray tAlb,tMN; uniform float uBias; vec3 gX,gY;
+void grad(vec3 p){ float k=exp2(uBias); gX=dFdx(p)*k; gY=dFdy(p)*k; } // türevler dalların dışında alınır
 struct Mat { vec3 a; vec3 n; float h; float r; float ao; };
-Mat flat_(vec2 p,float L,float sc){ vec2 u=p/sc; vec4 A=texture(tAlb,vec3(u,L),uBias),B=texture(tMN,vec3(u,L),uBias); Mat m; m.a=A.rgb; m.h=A.a; m.n=vec3(B.x*2.-1.,0.,B.y*2.-1.); m.r=B.z; m.ao=B.w; return m; }
-Mat wall(vec3 p,vec3 N,float L,float sc){ vec3 w=abs(N); w=pow(w,vec3(5.)); w.y*=.7; w/=w.x+w.y+w.z; Mat m; m.a=vec3(0); m.n=vec3(0); m.h=0.; m.r=0.; m.ao=0.; vec3 q=p/sc; vec2 dx,dy;
- if(w.x>.04){ vec4 A=texture(tAlb,vec3(q.z,q.y,L),uBias),B=texture(tMN,vec3(q.z,q.y,L),uBias); m.a+=A.rgb*w.x; m.h+=A.a*w.x; m.n+=vec3(0,B.y*2.-1.,B.x*2.-1.)*w.x; m.r+=B.z*w.x; m.ao+=B.w*w.x; }
- if(w.z>.04){ vec4 A=texture(tAlb,vec3(q.x,q.y,L),uBias),B=texture(tMN,vec3(q.x,q.y,L),uBias); m.a+=A.rgb*w.z; m.h+=A.a*w.z; m.n+=vec3(B.x*2.-1.,B.y*2.-1.,0)*w.z; m.r+=B.z*w.z; m.ao+=B.w*w.z; }
- if(w.y>.04){ vec4 A=texture(tAlb,vec3(q.xz,L),uBias),B=texture(tMN,vec3(q.xz,L),uBias); m.a+=A.rgb*w.y; m.h+=A.a*w.y; m.n+=vec3(B.x*2.-1.,0,B.y*2.-1.)*w.y; m.r+=B.z*w.y; m.ao+=B.w*w.y; } float s=1./max(m.ao>0.?(step(.04,w.x)*w.x+step(.04,w.y)*w.y+step(.04,w.z)*w.z):1.,.01); m.a*=s; m.h*=s; m.r*=s; m.ao*=s; return m; }
+Mat flat_(vec2 p,float L,float sc){ vec2 u=p/sc,X=gX.xz/sc,Y=gY.xz/sc; vec4 A=textureGrad(tAlb,vec3(u,L),X,Y),B=textureGrad(tMN,vec3(u,L),X,Y); Mat m; m.a=A.rgb; m.h=A.a; m.n=vec3(B.x*2.-1.,0.,B.y*2.-1.); m.r=B.z; m.ao=B.w; return m; }
+Mat wall(vec3 p,vec3 N,float L,float sc){ vec3 w=abs(N); w=pow(w,vec3(5.)); w.y*=.7; w/=w.x+w.y+w.z; Mat m; m.a=vec3(0); m.n=vec3(0); m.h=0.; m.r=0.; m.ao=0.; vec3 q=p/sc,X=gX/sc,Y=gY/sc;
+ if(w.x>.04){ vec4 A=textureGrad(tAlb,vec3(q.zy,L),X.zy,Y.zy),B=textureGrad(tMN,vec3(q.zy,L),X.zy,Y.zy); m.a+=A.rgb*w.x; m.h+=A.a*w.x; m.n+=vec3(0,B.y*2.-1.,B.x*2.-1.)*w.x; m.r+=B.z*w.x; m.ao+=B.w*w.x; }
+ if(w.z>.04){ vec4 A=textureGrad(tAlb,vec3(q.xy,L),X.xy,Y.xy),B=textureGrad(tMN,vec3(q.xy,L),X.xy,Y.xy); m.a+=A.rgb*w.z; m.h+=A.a*w.z; m.n+=vec3(B.x*2.-1.,B.y*2.-1.,0)*w.z; m.r+=B.z*w.z; m.ao+=B.w*w.z; }
+ if(w.y>.04){ vec4 A=textureGrad(tAlb,vec3(q.xz,L),X.xz,Y.xz),B=textureGrad(tMN,vec3(q.xz,L),X.xz,Y.xz); m.a+=A.rgb*w.y; m.h+=A.a*w.y; m.n+=vec3(B.x*2.-1.,0,B.y*2.-1.)*w.y; m.r+=B.z*w.y; m.ao+=B.w*w.y; } float s=1./max(m.ao>0.?(step(.04,w.x)*w.x+step(.04,w.y)*w.y+step(.04,w.z)*w.z):1.,.01); m.a*=s; m.h*=s; m.r*=s; m.ao*=s; return m; }
 Mat over(Mat a,Mat b,float w){ if(w<=.002) return a; float k=clamp((w*1.9-1.+(b.h-a.h)*.55+.08)/.32*.5+.5*w,0.,1.); k=w>.995?1.:k; Mat m; m.a=mix(a.a,b.a,k); m.n=mix(a.n,b.n,k); m.h=mix(a.h,b.h,k); m.r=mix(a.r,b.r,k); m.ao=mix(a.ao,b.ao,k); return m; }
 `;
 const FS_TER = `#include frame
@@ -83,7 +84,7 @@ void main(){ vec2 uv=(vW.xz+${W.H}.)/${W.S}.; vec4 nt=texture(tNrm,uv,uBias*.5);
  vec3 P=vW; float sl=N.y+(n1-.5)*.16+(cav-.5)*.12;
  float wR=smoothstep(.835,.735,sl); wR=max(wR,smoothstep(.30,.62,mk.b)*smoothstep(.90,.80,sl)); wR=max(wR,vo*smoothstep(.96,.84,sl+.10*n2)); float wS=max(smoothstep(.12,.55,mk.g+(n1-.5)*.3)*smoothstep(7.5,3.,h),smoothstep(2.1+1.5*n1,.9+n1,h)*(1.-smoothstep(.5,.85,mk.b))); 
  Mat m; vec3 mac=vec3(1);
- float sc=mix(1.,3.,smoothstep(120.,700.,d));
+ grad(vW); float dz=ign(gl_FragCoord.xy+17.,uTime.z),sc=smoothstep(170.,520.,d)>dz?3.2:1.,sw=smoothstep(260.,900.,d)>dz?2.3:1.; // iki ölçek arası titreşimli geçiş (TAA yumuşatır)
  if(wR<.985){ float gr=clamp(forest*1.35+.55*smoothstep(.25,.62,mk.r)+(n1-.5)*.9+(n2-.5)*.5,0.,1.); if(gr<.99) m=flat_(P.xz,0.,9.*sc); if(gr>.01){ Mat g=flat_(P.xz,1.,11.*sc); if(gr<.99) m=over(m,g,gr); else m=g; }
   float ws=clamp(smoothstep(.55,.80,n2*.6+n1*.55+.35*(1.-cav)-.20*forest)*.9+vo*.75*(1.-forest)+tf*.80*(1.-forest*.9),0.,1.); if(ws>.01){ Mat s=flat_(P.xz,tf>.5?7.:2.,13.*sc); if(vo>.3) s.a=mix(s.a,s.a*vec3(.36,.30,.31),vo); m=over(m,s,ws); }
   if(bi.b>.02){ Mat s=flat_(P.xz,2.,5.*sc); s.a=mix(s.a,vec3(.44,.37,.28)*(.75+.5*n3),.6); m=over(m,s,clamp(bi.b*1.25+(n1-.5)*.6,0.,1.)); }
@@ -91,8 +92,9 @@ void main(){ vec2 uv=(vW.xz+${W.H}.)/${W.S}.; vec4 nt=texture(tNrm,uv,uBias*.5);
   mac=mix(vec3(.80,.86,.74),vec3(1.22,1.12,.94),n2); mac*=.86+.3*vfbm(vW.xz*.0017+9.); 
   if(wS>.01){ Mat s=flat_(P.xz,5.,7.*sc); s.a*=mix(vec3(1),vec3(.42,.38,.38),vo); if(h<-.6){ float pg=smoothstep(.50,.66,vfbm(vW.xz*.013+4.)+.10*n3)*smoothstep(-1.4,-3.4,h)*smoothstep(-30.,-14.,h); s.a=mix(s.a,vec3(.018,.034,.022),pg*.9); } m=over(m,s,wS); mac=mix(mac,vec3(1),wS); }
  } else { m.a=vec3(.5); m.n=vec3(0); m.h=0.; m.r=.9; m.ao=1.; }
- if(wR>.01){ float L=tf>.5?7.:vo>.5?6.:(N.y<.62?4.:3.); Mat r=wall(P,N,L,(L==4.?26.:17.)*mix(1.,2.2,smoothstep(200.,1200.,d))); 
-  if(uTq.x>.5&&d<1600.){ Mat r2=wall(P*.23+7.,N,L,(L==4.?26.:17.)); r.a*=mix(vec3(1),r2.a/max(lum(r2.a),.05)*(.55+.75*r2.h),.5); r.n=r.n*.75+r2.n*.75; r.ao*=mix(1.,r2.ao,.7); }
+ if(wR>.01){ float L=tf>.5?7.:vo>.5?6.:(N.y<.62?4.:3.); Mat r=wall(P,N,L,(L==4.?26.:17.)*sw); 
+  if(uTq.x>.5&&d<1600.){ Mat r2=wall(P+30.4,N,L,(L==4.?26.:17.)/.23); r.a*=mix(vec3(1),r2.a/max(lum(r2.a),.05)*(.55+.75*r2.h),.5); r.n=r.n*.75+r2.n*.75; r.ao*=mix(1.,r2.ao,.7); }
+  if(L==4.){ vec3 av=textureLod(tAlb,vec3(.5,.5,L),12.).rgb; float bv=smoothstep(.36,.66,vfbm(vec2((vW.x-vW.z)*.0042,vW.y*.011)+7.)); r.a=mix(mix(av,vec3(.44,.41,.37),.45),r.a,.22+.50*bv); } // katman şeritleri yer yer silinsin
   if(vo<.5&&tf<.5){ float st=vfbm(vec2(vW.x*.03+vW.z*.03,vW.y*.004)+3.); r.a=mix(r.a,r.a*vec3(1.12,.86,.66),smoothstep(.45,.75,st)*.55); r.a=mix(r.a,r.a*vec3(.62,.62,.60),smoothstep(.62,.80,vfbm(vec2((vW.x-vW.z)*.055,vW.y*.006)))*.55); }
   if(tf>.5){ float by=vW.y*.085+n1*.9+n2*1.2; float b1=vnoise(vec2(by,3.)); r.a*=mix(vec3(1.10,.80,.64),vec3(1.05,1.02,.97),smoothstep(.30,.62,b1)); }
   vec3 mr=mix(vec3(.88,.86,.84),vec3(1.1,1.08,1.04),n2); mac=mix(mac,mr,wR); m=over(m,r,wR); }

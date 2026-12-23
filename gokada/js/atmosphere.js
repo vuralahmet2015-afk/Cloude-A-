@@ -97,9 +97,9 @@ A.init = () => {
 };
 // zaman ve havaya göre ışıklar; env: {hour, mie, fog, fogH, cover, rain}
 A.update = env => {
-  const fog = [env.mie, env.fog, env.fogH], s = A.sunDir(env.hour), el = Math.asin(s[1]) * 57.2958, m = A.sunDir(env.hour + 10.6, 38, -4), mel = Math.asin(m[1]) * 57.2958;
+  const fog = [env.mie, env.fog, env.fogH], s = A.sunDir(env.hour), el = Math.asin(s[1]) * 57.2958, m = A.sunDir(env.hour + 11.7, 38, -4), mel = Math.asin(m[1]) * 57.2958;
   const nightK = G.smooth(-5.5, -10.5, el), ex = G.mix(A.baseExp(el), 1, G.smooth(-9, -12, el)); const E0 = 9.2;
-  const Es = E0 * ex * (el < -13 ? 0 : 1), Em = .62 * G.smooth(-4, -10, el) * G.smooth(-2, 8, mel) + .0;
+  const Es = E0 * ex * (el < -13 ? 0 : 1), Em = .95 * G.mix(1, .55, G.smooth(12, 44, mel)) * G.smooth(-3, -9, el) * G.smooth(-2, 8, mel) + .0;
   const mu = Math.max(s[1], -.07), Tg = trans(Math.max(env.camY || 0, 0) * .001 * 0 + .05, mu, fog), Tc = trans(1.6, Math.max(s[1], -.09), fog), Tm = trans(.05, Math.max(m[1], .02), fog); const hz = G.smooth(-1.1, .5, el), hzc = G.smooth(-3.2, -1.2, el), dim = 1 - .82 * (env.over || 0);
   const sunC = Tg.map(v => v * Es * hz), sunCl = Tc.map(v => v * Es * hzc), mc = [.72, .86, 1.18].map((v, i) => v * Em * Tm[i] * 1.6);
   const useMoon = sunC[0] + sunC[1] < mc[0] + mc[1]; A.main = useMoon ? m : s; A.mainCol = (useMoon ? mc : sunC).map(v => v * dim); A.cloudCol = (sunCl[0] + sunCl[1] < mc[0] + mc[1] ? mc : sunCl); A.cloudDir = sunCl[0] + sunCl[1] < mc[0] + mc[1] ? m : s; A.sun = s; A.moon = m; A.el = el; A.night = nightK; A.useMoon = useMoon; A.dim = dim;
