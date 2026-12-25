@@ -63,9 +63,9 @@ section>.sub{margin-top:26px}#fileMsg{margin:10px 0 0;color:var(--ink)}
 </header>
 <div class="wrap">
   <div id="wins">
-    <article id="w0"><div class="top"><h2>Genetik</h2><b id="r0">–</b></div><p>40 araba yarışır, en iyiler çoğalır ve biraz değişir.</p><canvas id="c0" width="600" height="350" role="img" aria-label="Genetik yöntemiyle öğrenen arabalar"></canvas><div class="top"><span id="n0"></span><button id="b0" aria-label="Genetik penceresini büyüt">Büyüt</button></div></article>
-    <article id="w1"><div class="top"><h2>PPO</h2><b id="r1">–</b></div><p>Tek beyin dener; işe yarayan hareketleri küçük, güvenli adımlarla artırır.</p><canvas id="c1" width="600" height="350" role="img" aria-label="PPO yöntemiyle öğrenen arabalar"></canvas><div class="top"><span id="n1"></span><button id="b1" aria-label="PPO penceresini büyüt">Büyüt</button></div></article>
-    <article id="w2"><div class="top"><h2>TD3</h2><b id="r2">–</b></div><p>Denemelerini hafızada tutar, eski anılardan tekrar tekrar ders çıkarır.</p><canvas id="c2" width="600" height="350" role="img" aria-label="TD3 yöntemiyle öğrenen arabalar"></canvas><div class="top"><span id="n2"></span><button id="b2" aria-label="TD3 penceresini büyüt">Büyüt</button></div></article>
+    <article id="w0"><div class="top"><h2>Genetik</h2><b id="r0">–</b></div><p>40 araba yarışır, en iyiler çoğalır ve biraz değişir.</p><canvas id="c0" width="600" height="350" role="img" aria-label="Genetik yöntemiyle öğrenen arabalar"></canvas><div class="top"><span><span id="n0"></span><br><span id="v0"></span></span><button id="b0" aria-label="Genetik penceresini büyüt">Büyüt</button></div></article>
+    <article id="w1"><div class="top"><h2>PPO</h2><b id="r1">–</b></div><p>Tek beyin dener; işe yarayan hareketleri küçük, güvenli adımlarla artırır.</p><canvas id="c1" width="600" height="350" role="img" aria-label="PPO yöntemiyle öğrenen arabalar"></canvas><div class="top"><span><span id="n1"></span><br><span id="v1"></span></span><button id="b1" aria-label="PPO penceresini büyüt">Büyüt</button></div></article>
+    <article id="w2"><div class="top"><h2>TD3</h2><b id="r2">–</b></div><p>Denemelerini hafızada tutar, eski anılardan tekrar tekrar ders çıkarır.</p><canvas id="c2" width="600" height="350" role="img" aria-label="TD3 yöntemiyle öğrenen arabalar"></canvas><div class="top"><span><span id="n2"></span><br><span id="v2"></span></span><button id="b2" aria-label="TD3 penceresini büyüt">Büyüt</button></div></article>
   </div>
   <div id="box" hidden><canvas id="gl" aria-hidden="true"></canvas><canvas id="stage" role="img" aria-label="En iyi arabanın gözünden, arkadan ya da kuş bakışı yarış pisti"></canvas></div>
   <div id="pad"><button data-k="left" aria-label="Sola"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z"/></svg></button><button data-k="right" aria-label="Sağa"><svg viewBox="0 0 24 24"><path d="m8 4 10 8-10 8z"/></svg></button><button data-k="brake">Fren</button><button data-k="gas">Gaz</button></div>
@@ -430,9 +430,12 @@ class PPO {
   }
 }
 
+// Eleştirmen ağı 32'lik katmanlı; önceki sürümün 48'lik kayıtları da olduğu gibi çalışır
+const criticSize = w => { const h = w && w.length !== new Net([NI + NO, 32, 32, 1]).n ? 48 : 32; return [NI + NO, h, h, 1]; };
+
 class TD3 {
   constructor(track, d = {}) {
-    const C = [NI + NO, 48, 48, 1], c = d.critic || [];
+    const c = d.critic || [], C = criticSize(c[0]);
     this.pi = startActor(d.brain); this.q = [0, 1].map(i => new Net(C, c[i])); this.pt = startActor(this.pi.w); this.qt = this.q.map(q => new Net(C, q.w));
     this.steps = d.steps || 0; this.iter = d.iter || 0; this.warm = d.brain ? 0 : 3000; this.cap = 120000; this.debt = 0; this.setTrack(track);
   }
@@ -448,11 +451,11 @@ class TD3 {
       mem[this.at++ % this.cap] = { x, r, o2: c.obs, end }; if (end) { env.reset(c); c.n0 = c.n1 = 0; }
     });
     this.steps += RL.ENV; this.seen += RL.ENV; this.since += RL.ENV;
-    if (mem.length > 2000) for (let i = 0; i < 12; i++) this.learn();
-    if (this.since < 1024) return false; this.since = 0; this.iter++; return true;
+    if (mem.length > 2000) for (let i = 0; i < 2; i++) this.learn();
+    if (this.since < 2048) return false; this.since = 0; this.iter++; return true;
   }
   learn() {
-    const { mem, pi, pt, q, qt } = this, B = 64, x2 = this.x2 ||= new Float32Array(NI + NO), up = ++this.debt % 2 === 0, xs = [];
+    const { mem, pi, pt, q, qt } = this, B = 32, x2 = this.x2 ||= new Float32Array(NI + NO), up = ++this.debt % 2 === 0, xs = [];
     for (let b = 0; b < B; b++) {
       const e = mem[Math.random() * mem.length | 0]; xs.push(e); let y = e.r;
       if (e.end !== 1) { const t = pt.fwd(e.o2); x2.set(e.o2); for (const j of [0, 1]) x2[NI+j] = cl(Math.tanh(t[j]) + cl(gauss() * .1, -.25, .25), -1, 1); y += RL.GAMMA * Math.min(qt[0].fwd(x2)[0], qt[1].fwd(x2)[0]); }
@@ -508,7 +511,7 @@ const GA = M[0];
 let track, trackName, mine = null, focus = -1, sel = 0, race = null, view = 'fov', night = false, bg = null, prev = 0, epoch = 0;
 let speed = 3, still = matchMedia('(prefers-reduced-motion:reduce)').matches, playing = !still;
 
-const blank = P => Object.assign(P, { hist: [], champs: [], best: null, prog: 0, exp: 0, acc: 0 });
+const blank = P => Object.assign(P, { hist: [], champs: [], best: null, prog: 0, exp: 0, rate: 0, log: [], acc: 0 });
 function setTrack(name, pts) {
   trackName = name;
   track = pts ? makeTrack(pts) : name === 'Rastgele' ? randomTrack() : makeTrack(TRACKS[name]);
@@ -540,8 +543,7 @@ function restore(text) {
   if (!trackOk(makeTrack(pts))) bad();
   // Tek pencereli eski kayıt: genetik penceresine geçer. Deneyim o sürümde ölçülmediği için nesil başına 5 sn ile yaklaşık hesaplanır
   const old = !d.panes, src = old ? [{ ...d, exp: num(d.gen) * arr(d.brains, 4, 80).length * 5, hist: arr(d.hist, 0, 1e6).map(h => ({ ...h, x: h.g * d.brains.length * 5 })) }] : arr(d.panes, 3, 3);
-  const CR = { ppo: [[NI, 32, 32, 1]], td3: [[NI + NO, 48, 48, 1], [NI + NO, 48, 48, 1]] };
-  const out = src.map((p, i) => {
+    const out = src.map((p, i) => {
     let top = 0;
     const o = { gen: num(p.gen), exp: num(p.exp),
       hist: arr(p.hist, 0, 1e6).map(h => ({ g: num(h.g), t: num(h.t), p: num(h.p), x: num(h.x) })).filter(h => { const s = h.t ? 2 + 10 / h.t : h.p; return s > top + 1e-9 && (top = s, true); }),
@@ -550,7 +552,7 @@ function restore(text) {
     o.prog = o.hist.reduce((a, h) => Math.max(a, h.p), 0);
     if (i === 0) o.brains = arr(p.brains, 4, 80).map(brain);
     else {
-      const q = p.dump, z = CR[M[i].id]; o.dump = null; o.brain = null;
+      const q = p.dump, cs = q && arr(q.critic, i, i)[0], z = i === 1 ? [[NI, 32, 32, 1]] : [criticSize(cs), criticSize(cs)]; o.dump = null; o.brain = null;
       if (q) { o.dump = { brain: nums(q.brain, NW), critic: arr(q.critic, z.length, z.length).map((w, k) => nums(w, new Net(z[k]).n)), steps: num(q.steps), iter: num(q.iter) }; if (q.ls) o.dump.ls = nums(q.ls, 2); o.brain = o.dump.brain; }
     }
     return o;
@@ -781,8 +783,8 @@ function drawMap(g, S, best, L, z, cw) {
 
 let slow = 0, S3 = null, sceneOf = null, sceneNight = null, last = 0, turn = 0;
 try { S3 = makeScene($('gl')); } catch (e) { console.warn('3B görünüm açılamadı', e); }
-// Turbo'da genetik nesiller saniyede onlarca kez değiştiği için yalnızca o pencere haritaya döner
-const show3 = S => S3 && view !== 'map' && (S === race || S !== GA || speed > 0 || !playing);
+// Turbo'da beyinler saniyede defalarca değiştiği için üç pencere de haritaya döner
+const show3 = S => S3 && view !== 'map' && (S === race || speed > 0 || !playing);
 const single = () => race || focus >= 0;
 function prepare() {
   const w = 1200, h = 700; bg = document.createElement('canvas');
@@ -887,7 +889,7 @@ function ui() {
   const T = topPane();
   M.forEach((P, i) => {
     $('r' + i).textContent = P.best ? sec(P.best.t) + ' sn' : '%' + Math.round(P.prog * 100);
-    $('n' + i).textContent = `${P.best ? 'rekor tur' : 'yolun en uzağı'} · ${P.gen}. ${P.unit} · ${dur(P.exp)} deneyim`;
+    $('n' + i).textContent = `${P.gen}. ${P.unit} · ${dur(P.exp)} deneyim`; $('v' + i).textContent = !playing || race ? 'Eğitim durdu' : P.rate ? `Hız: saniyede ${dur(P.rate)} sürüş` : 'Hız ölçülüyor';
     P.el.classList.toggle('lead', P === T && !!P.best);
   });
   $('fBest').textContent = T?.best ? `${T.name} ${sec(T.best.t)}` : '–'; $('fMine').textContent = mine ? sec(mine) : '–';
@@ -902,7 +904,7 @@ function say() {
   if (race) t = race.done ? race.msg || 'Yarış bitti' : race.duel ? `Rakibin: ${race.cars[0].name}` + (matchMedia('(any-pointer:coarse)').matches ? '' : ' · Ok tuşları ya da WASD ile sür · R baştan · Esc çıkış') : race.text;
   else if (focus >= 0) { const P = M[focus], L = watch(P); t = `${P.name} · ${P.cars.filter(c => c.alive).length} araba pistte · ilerleme %${Math.max(0, Math.min(100, Math.round(L.far / track.len * 100)))} · ${Math.round(L.v * .9)} km/sa`; }
   else { const D = M.filter(P => P.best).sort((a, b) => a.best.t - b.best.t); t = !D.length ? 'Üç yöntem aynı pisti sıfırdan öğreniyor' : D.length < 2 ? `Turu ilk bitiren: ${D[0].name}` : `Önde ${D[0].name}, ${D[1].name} ${sec(D[1].best.t - D[0].best.t)} sn geride`; }
-  if (view !== 'map' && !S3) t += ' · 3B açılamadı'; else if (!race && !speed && playing && view !== 'map' && focus <= 0) t += ' · Turbo’da genetik kuş bakışı';
+  if (view !== 'map' && !S3) t += ' · 3B açılamadı'; else if (!race && !speed && playing && view !== 'map') t += ' · Turbo’da kuş bakışı';
   if ($('say').textContent !== t) $('say').textContent = t;
 }
 function resize() {
@@ -918,14 +920,24 @@ let acc = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - prev) / 1000); prev = now; pace();
   // 3B görünüm sürekli 30 karenin altındaysa kaliteyi düşür
-  if (S3 && view !== 'map' && dt > 0) { slow = dt > .034 ? slow + 1 : Math.max(0, slow - 2); if (slow > 45) { slow = 0; if (S3.lower()) fitted = ''; } }
+  if (S3 && view !== 'map' && (race || speed || !playing) && dt > 0) { slow = dt > .034 ? slow + 1 : Math.max(0, slow - 2); if (slow > 45) { slow = 0; if (S3.lower()) fitted = ''; } }
+  // Saniyede kazanılan sürüş deneyimi: üç yöntemin gerçek eğitim hızı
+  // Sonuçlar toplu geldiği için son 15 saniyedeki değişim anları arasındaki eğim alınır
+  if (now - (frame.rt || 0) > 500) {
+    frame.rt = now; dirty = true;
+    for (const P of M) {
+      if (!playing || race) { P.log = []; continue; }
+      const q = P.log ||= []; if (!q.length || q.at(-1).x !== P.exp) q.push({ t: now, x: P.exp }); while (q.length > 3 && now - q[0].t > 15000) q.shift();
+      const e = q.at(-1); P.rate = q.length > 2 ? Math.max(0, e.x - q[1].x) / (e.t - q[1].t) * 1000 : 0;
+    }
+  }
   if (playing) {
     const t0 = performance.now();
     const run = (S, sp, f) => { S.acc = Math.min((S.acc || 0) + dt * sp, .5); while (S.acc >= DT) { S.acc -= DT; f(S); if (performance.now() - t0 > 25) { S.acc = 0; break; } } };
     if (race) run(race, 1, stepRace);
     else {
-      for (const P of M) if (P !== GA && (focus < 0 || M[focus] === P)) run(P, speed || 3, stepPane);
-      if (!speed) while (performance.now() - t0 < 12) for (let i = 0; i < 20; i++) stepPane(GA); else run(GA, speed, stepPane);
+      for (const P of M) if (P !== GA && (focus < 0 || M[focus] === P)) run(P, speed || 20, stepPane);
+      if (!speed) while (performance.now() - t0 < 13) for (let i = 0; i < 20; i++) stepPane(GA); else run(GA, speed, stepPane);
     }
     if (dirty && now - (frame.ui || 0) > 250) { dirty = false; frame.ui = now; ui(); if (now - (frame.saved || 0) > 4000) { frame.saved = now; save(); } }
   }
@@ -936,7 +948,7 @@ M.forEach((P, i) => { P.el = $('w' + i); P.cv = $('c' + i); P.cx = P.cv.getConte
 $('speed').innerHTML = SPEEDS.map(([s, t]) => `<button data-s="${s}">${t}</button>`).join('');
 $('pick').innerHTML = M.map((P, i) => `<button data-i="${i}">${P.name}</button>`).join('');
 $('track').innerHTML = [...Object.keys(TRACKS), 'Rastgele'].map(n => `<option value="${n}">${n === 'Rastgele' ? 'Rastgele pist' : n}</option>`).join('');
-$('speed').onclick = e => { if (e.target.dataset.s) { speed = +e.target.dataset.s; ui(); } };
+$('speed').onclick = e => { if (e.target.dataset.s) { speed = +e.target.dataset.s; for (const P of M) { P.rate = 0; P.log = []; } ui(); } };
 $('pick').onclick = e => { if (e.target.dataset.i) { sel = +e.target.dataset.i; if (focus >= 0 && !race) { focus = sel; layout(); } else ui(); } };
 $('play').onclick = () => { playing = !playing; ui(); };
 $('skip').onclick = () => { endGen(); ui(); save(); };
