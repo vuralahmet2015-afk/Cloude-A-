@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nesil nesil yarış</title>
-<meta name="claude:search" content="Tarayıcıda çalışan bir yapay zeka araba simülasyonu. Küçük sinir ağlarıyla sürülen arabalar genetik algoritmayla nesil nesil pisti daha hızlı tamamlamayı öğrenir. İzleyici pist seçer, hızı ve mutasyonu ayarlar, tur süresi grafiğini izler, eski nesillerin şampiyonlarını yarıştırır ya da klavye veya dokunmatik düğmelerle en iyi arabaya karşı kendisi sürer. En iyi arabanın sürücü gözünden 3B görünüm, arkadan takip ve köşede kuş bakışı harita; neuroevolution, self-driving car simulation.">
+<meta name="claude:search" content="Üç pencerede üç eğitim yöntemi (genetik algoritma, PPO ve TD3) aynı yarış pistini yan yana öğrenir. İzleyici pencereleri büyütür, hızı ve pisti seçer, tur sürelerini aynı grafikte karşılaştırır, yöntemleri yarıştırır ya da en iyisine karşı kendisi sürer. 3B sürücü gözü, arkadan ve kuş bakışı görünüm; reinforcement learning, neuroevolution, self-driving car simulation.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Saira:wght@400;600&display=swap">
 <style>
-:root{color-scheme:light dark;--grass:light-dark(#4f9a4a,#12301f);--on:light-dark(#0b200d,#eef6ea);--sheet:light-dark(#fff,#17191c);--ink:light-dark(#17191c,#f1f1ee);--dim:light-dark(#595d63,#a9adb3);--line:light-dark(#d4d6d8,#3a3e44);--red:light-dark(#d3161d,#ff5a55);--btn:light-dark(#fff,#24282d)}
+:root{color-scheme:light dark;--grass:light-dark(#4f9a4a,#12301f);--on:light-dark(#0b200d,#eef6ea);--sheet:light-dark(#fff,#17191c);--ink:light-dark(#17191c,#f1f1ee);--dim:light-dark(#595d63,#a9adb3);--line:light-dark(#d4d6d8,#3a3e44);--red:light-dark(#d3161d,#ff5a55);--btn:light-dark(#fff,#24282d);--blue:light-dark(#1b6fd6,#62b0ff);--violet:light-dark(#7d2fd0,#c08cff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--grass);color:var(--ink);font:16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip}
@@ -19,6 +19,12 @@ header{color:var(--on);display:flex;flex-wrap:wrap;gap:10px 36px;align-items:end
 .figs{display:flex;gap:28px}
 .fig{font-size:14px;line-height:1.2}.fig b{display:block;font-size:34px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #box{position:relative;overflow:hidden;border-radius:10px;margin:4px auto 0;width:min(100%,calc((100svh - 215px)*1.714),1240px);min-width:min(100%,560px);aspect-ratio:1200/700}
+[hidden]{display:none!important}
+#wins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;padding-top:10px}
+article{background:var(--sheet);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}article canvas{display:block;width:100%;aspect-ratio:1200/700;cursor:pointer;margin-top:auto}
+article p{padding:0 14px 10px;font-size:15px;line-height:1.35;color:var(--dim)}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px 4px}.top span{font-size:14px;line-height:1.3;color:var(--dim);font-variant-numeric:tabular-nums}.top button{flex:none}article>.top:last-child{padding-block:8px}
+.top b{font:700 28px/1 "Saira Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}#w0 h2,#w0 b{color:var(--red)}#w1 h2,#w1 b{color:var(--blue)}#w2 h2,#w2 b{color:var(--violet)}.lead{outline:4px solid #ffd21f}
+#pick{margin-top:8px}
 #box canvas{position:absolute;inset:0;width:100%;height:100%}
 #pad{display:none;grid-template-columns:1fr 1fr 24px 1fr 1fr;gap:8px;margin-top:10px;touch-action:none;user-select:none;-webkit-user-select:none}
 #pad button{min-height:84px;font-size:18px;touch-action:none;-webkit-touch-callout:none}#pad button:nth-of-type(2){margin-right:0}#pad svg{width:34px;height:34px;display:block;margin:auto;fill:currentColor}
@@ -43,7 +49,7 @@ label.ck{display:flex;gap:10px;align-items:center;min-height:44px;margin:0}.ck i
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
 section>.sub{margin-top:26px}#fileMsg{margin:10px 0 0;color:var(--ink)}
 #board{color:var(--on);max-width:640px;margin:0 auto 20px}
-#board div{display:grid;grid-template-columns:82px 1fr 92px;gap:10px;align-items:center;margin-top:5px;font-variant-numeric:tabular-nums}
+#board div{display:grid;grid-template-columns:124px 1fr 92px;gap:10px;align-items:center;margin-top:5px;font-variant-numeric:tabular-nums}
 #board i{display:block;height:16px}#board span:last-child{text-align:right}
 </style>
 </head>
@@ -51,47 +57,53 @@ section>.sub{margin-top:26px}#fileMsg{margin:10px 0 0;color:var(--ink)}
 <header class="wrap">
   <h1>Nesil nesil yarış</h1>
   <div class="figs">
-    <div class="fig"><b id="fGen">1</b>nesil</div>
-    <div class="fig"><b id="fBest">–</b>rekor tur</div>
-    <div class="fig"><b id="fFin">0/40</b>önceki nesilde bitiren</div>
+    <div class="fig"><b id="fBest">–</b>pistin rekoru</div>
+    <div class="fig"><b id="fMine">–</b>senin rekorun</div>
   </div>
 </header>
 <div class="wrap">
-  <div id="box"><canvas id="gl" aria-hidden="true"></canvas><canvas id="stage" role="img" aria-label="En iyi arabanın gözünden, arkadan ya da kuş bakışı yarış pisti"></canvas></div>
+  <div id="wins">
+    <article id="w0"><div class="top"><h2>Genetik</h2><b id="r0">–</b></div><p>40 araba yarışır, en iyiler çoğalır ve biraz değişir.</p><canvas id="c0" width="600" height="350" role="img" aria-label="Genetik yöntemiyle öğrenen arabalar"></canvas><div class="top"><span id="n0"></span><button id="b0" aria-label="Genetik penceresini büyüt">Büyüt</button></div></article>
+    <article id="w1"><div class="top"><h2>PPO</h2><b id="r1">–</b></div><p>Tek beyin dener; işe yarayan hareketleri küçük, güvenli adımlarla artırır.</p><canvas id="c1" width="600" height="350" role="img" aria-label="PPO yöntemiyle öğrenen arabalar"></canvas><div class="top"><span id="n1"></span><button id="b1" aria-label="PPO penceresini büyüt">Büyüt</button></div></article>
+    <article id="w2"><div class="top"><h2>TD3</h2><b id="r2">–</b></div><p>Denemelerini hafızada tutar, eski anılardan tekrar tekrar ders çıkarır.</p><canvas id="c2" width="600" height="350" role="img" aria-label="TD3 yöntemiyle öğrenen arabalar"></canvas><div class="top"><span id="n2"></span><button id="b2" aria-label="TD3 penceresini büyüt">Büyüt</button></div></article>
+  </div>
+  <div id="box" hidden><canvas id="gl" aria-hidden="true"></canvas><canvas id="stage" role="img" aria-label="En iyi arabanın gözünden, arkadan ya da kuş bakışı yarış pisti"></canvas></div>
   <div id="pad"><button data-k="left" aria-label="Sola"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z"/></svg></button><button data-k="right" aria-label="Sağa"><svg viewBox="0 0 24 24"><path d="m8 4 10 8-10 8z"/></svg></button><button data-k="brake">Fren</button><button data-k="gas">Gaz</button></div>
   <p id="say" aria-live="off"></p>
   <div class="bar">
     <div class="seg" id="view" role="group" aria-label="Görünüm"><button data-v="fov">Sürücü gözü</button><button data-v="chase">Arkadan</button><button data-v="map">Kuş bakışı</button></div>
     <button id="play">Duraklat</button>
     <div class="seg" id="speed" role="group" aria-label="Simülasyon hızı"></div>
-    <button id="skip">Nesli bitir</button>
     <button id="duel" class="go" disabled>En iyiye karşı sür</button>
-    <button id="race" disabled>Şampiyonları yarıştır</button>
+    <button id="race" disabled>Üç yöntemi yarıştır</button>
+    <button id="old" hidden>Eski şampiyonları yarıştır</button>
+    <button id="back" hidden>Üç pencereye dön</button>
   </div>
   <div id="board" hidden></div>
 </div>
 <main><div class="wrap cols">
   <section>
     <h2>En iyi tur süresi</h2>
-    <p id="chartNote">Her nesilde turu bitiren en hızlı araba. Aşağı indikçe hızlanıyor.</p>
-    <svg id="chart" role="img" aria-label="Nesillere göre en iyi tur süresi"></svg>
+    <p>Saniye; aşağı indikçe hızlı. Yatayda arabaların toplam sürüş deneyimi var: solda bitiren daha az denemeyle öğrenmiştir.</p>
+    <svg id="chart" role="img" aria-label="Üç yöntemin deneyime göre en iyi tur süresi"></svg>
   </section>
   <section>
     <h2>En iyi arabanın beyni</h2>
+    <div class="seg" id="pick" role="group" aria-label="Yöntem"></div>
     <p>15 duyu girer; direksiyon ve gaz/fren çıkar. Kırmızı pozitif, mavi negatif. Viraj duyuları pistteki mavi halkalara bakar.</p>
     <canvas id="net" role="img" aria-label="En iyi arabanın sinir ağı"></canvas>
   </section>
   <section>
-    <h2>Pist ve evrim</h2>
+    <h2>Pist ve ayarlar</h2>
     <p>Pist değişince beyinler korunur: öğrendiklerini yeni pistte denerler.</p>
     <label>Pist<select id="track"></select></label>
-    <label>Araba sayısı (sonraki nesilden itibaren)<select id="pop"><option>20</option><option selected>40</option><option>80</option></select></label>
-    <label>Mutasyon: <output id="mutOut"></output><input id="mut" type="range" min="5" max="100" value="35"></label>
+    <label>Genetik: araba sayısı<select id="pop"><option>20</option><option selected>40</option><option>80</option></select></label>
+    <label>Genetik: mutasyon <output id="mutOut"></output><input id="mut" type="range" min="5" max="100" value="35"></label>
     <label class="ck"><input id="rays" type="checkbox" checked>Duyuları göster</label>
     <label class="ck"><input id="trace" type="checkbox" checked>Rekor turun izini göster (kırmızı yavaş, sarı hızlı)</label>
-    <div class="row"><button id="reset">Sıfırdan başlat</button></div>
+    <div class="row"><button id="skip">Genetikte nesli bitir</button><button id="reset">Üçünü de sıfırla</button></div>
     <h2 class="sub">Eğitimi sakla</h2>
-    <p>Beyinler, rekorlar ve pist tek dosyada. Yüklemek şimdiki eğitimin yerine geçer.</p>
+    <p>Üç yöntemin beyinleri, rekorları ve pist tek dosyada. Yüklemek şimdiki eğitimin yerine geçer.</p>
     <div class="row"><button id="saveFile">Dosyaya kaydet</button><button id="openFile">Dosyadan yükle</button><input id="file" type="file" accept=".json,application/json" hidden></div>
     <p id="fileMsg" role="status"></p>
   </section>
@@ -261,7 +273,7 @@ function steer(c) {
 }
 function stepCar(c, tr) {
   if (!c.alive) return;
-  if (c.keys) steer(c); else { sense(c, tr); think(c); }
+  if (c.keys) steer(c); else if (c.act) { c.out[0] = c.act[0]; c.out[1] = c.act[1]; } else { sense(c, tr); think(c); if (c.jit) { c.j0 = c.j0 * .9 + gauss() * c.jit * .4; c.j1 = c.j1 * .9 + gauss() * c.jit * .4; c.out[0] = Math.max(-1, Math.min(1, c.out[0] + c.j0)); c.out[1] = Math.max(-1, Math.min(1, c.out[1] + c.j1)); } }
   const [st, th] = c.out;
   c.st += Math.max(-8*DT, Math.min(8*DT, st - c.st)); c.th = th;
   c.v += (th > 0 ? th * ACC * (1 - c.v / VMAX) * 1.6 : th * BRAKE) * DT;
@@ -277,9 +289,9 @@ function stepCar(c, tr) {
   while (q(c.k - 1) < q(c.k)) c.k--;
   const m = c.m = (c.k % tr.N + tr.N) % tr.N;
   c.s = c.k * tr.ds + (c.x - tr.P[m][0]) * tr.T[m][0] + (c.y - tr.P[m][1]) * tr.T[m][1];
-  if (Math.round(c.t / DT) % 3 === 0) c.path.push(c.x, c.y, c.v);
+  if (!c.free && Math.round(c.t / DT) % 3 === 0) c.path.push(c.x, c.y, c.v);
   if (c.s > c.far + 8) { c.far = c.s; c.farT = c.t; }
-  if (c.s >= tr.len) { c.alive = false; c.far = tr.len; c.lap = c.t - Math.min(DT, (c.s - tr.len) / Math.max(c.v, 1)); }
+  if (c.s >= tr.len && !c.free) { c.alive = false; c.far = tr.len; c.lap = c.t - Math.min(DT, (c.s - tr.len) / Math.max(c.v, 1)); }
   else if (c.keys) {
     // Oyuncu pistten çıkınca elenmez: çim yavaşlatır; bariyere değer ya da çimde kalırsa piste geri konur
     const d = tr.dist(c.x, c.y);
@@ -311,95 +323,323 @@ function breed(cars, tr, size, mut) {
 }
 </script>
 
+<script id="rl">
+// Pekiştirmeli öğrenme: PPO ve TD3. DOM kullanmaz; arka plan işçisinde (Worker) çalışır.
+// İki yöntem de genetik algoritmayla aynı sürücü ağını (15 duyu, 10 gizli nöron, 2 çıkış) eğitir.
+const HOLD = 4;                    // Bir karar 4 fizik adımı sürer (saniyede 15 karar)
+const RL = { ENV: 32, GAMMA: .985 };
+
+// Tam bağlı ağ, gizli katmanlar tanh, çıkış doğrusal. Ağırlık dizilimi arabanın beyniyle aynıdır.
+class Net {
+  constructor(sizes, w, last = 1) {
+    this.z = sizes; this.n = 0; for (let l = 1; l < sizes.length; l++) this.n += sizes[l] * (sizes[l-1] + 1);
+    this.w = w ? Float32Array.from(w) : new Float32Array(this.n);
+    if (!w) { let p = 0; for (let l = 1; l < sizes.length; l++) for (let o = 0; o < sizes[l]; o++) { for (let i = 0; i < sizes[l-1]; i++) this.w[p++] = gauss() / Math.sqrt(sizes[l-1]) * (l === sizes.length - 1 ? last : 1); p++; } }
+    this.g = new Float32Array(this.n); this.m = new Float32Array(this.n); this.v = new Float32Array(this.n); this.k = 0;
+    this.a = sizes.map(s => new Float32Array(s)); this.d = sizes.map(s => new Float32Array(s));
+  }
+  fwd(x) {
+    const { z, w, a } = this; for (let i = 0; i < z[0]; i++) a[0][i] = x[i];
+    for (let l = 1, p = 0; l < z.length; l++) { const A = a[l-1], B = a[l], n = z[l-1], out = l === z.length - 1; for (let o = 0; o < z[l]; o++) { let s = 0; for (let i = 0; i < n; i++) s += w[p++] * A[i]; s += w[p++]; B[o] = out ? s : Math.tanh(s); } }
+    return a[z.length - 1];
+  }
+  // Son fwd için türevleri biriktirir; girdiye göre türevi döndürür. only: ağırlık türevi gerekmez
+  back(dy, only) {
+    const { z, w, g, a, d } = this; let L = z.length - 1, p = this.n; for (let o = 0; o < z[L]; o++) d[L][o] = dy[o];
+    for (let l = L; l > 0; l--) {
+      const A = a[l-1], D = d[l], E = d[l-1], n = z[l-1]; p -= z[l] * (n + 1); E.fill(0);
+      for (let o = 0, q = p; o < z[l]; o++, q += n + 1) { const e = D[o]; if (e === 0) continue; for (let i = 0; i < n; i++) { E[i] += w[q+i] * e; if (!only) g[q+i] += A[i] * e; } if (!only) g[q+n] += e; }
+      if (l > 1) for (let i = 0; i < n; i++) E[i] *= 1 - A[i] * A[i];
+    }
+    return d[0];
+  }
+  adam(lr, scale, clip = 1) {
+    const { w, g, m, v } = this; let s = 0; for (let i = 0; i < this.n; i++) { g[i] *= scale; s += g[i] * g[i]; }
+    const c = Math.min(1, clip / (Math.sqrt(s) + 1e-8)), k = ++this.k, a = lr * Math.sqrt(1 - .999**k) / (1 - .9**k);
+    for (let i = 0; i < this.n; i++) { const q = g[i] * c; m[i] = .9*m[i] + .1*q; v[i] = .999*v[i] + .001*q*q; w[i] -= a * m[i] / (Math.sqrt(v[i]) + 1e-8); g[i] = 0; }
+  }
+}
+
+// Eğitim ortamı: arabalar pistin rastgele yerlerinden başlar, tur bitince durmadan sürer
+class Env {
+  constructor(track) { this.tr = track; this.cars = Array.from({ length: RL.ENV }, () => this.reset({})); }
+  reset(c) {
+    const tr = this.tr, k = Math.random() < .25 ? 0 : Math.random() * tr.N | 0, t = tr.T[k], off = k ? (Math.random() - .5) * HW : 0;
+    Object.assign(c, newCar(null, tr), { free: true, act: [0, 0], n: 0, limit: 150 + Math.random() * 150 | 0, k, m: k });
+    c.x = tr.P[k][0] - t[1]*off; c.y = tr.P[k][1] + t[0]*off; c.a = Math.atan2(t[1], t[0]) + (k ? gauss() * .12 : 0); c.v = k ? Math.random() * 200 : 0;
+    c.s = c.far = k * tr.ds; this.see(c); return c;
+  }
+  // Duyular, araba beynindeki gibi 2 ile çarpılır
+  see(c) { sense(c, this.tr); c.obs = c.inp.map(v => v * 2); }
+  // Ödül: pistte alınan yol; kaza cezası. Dönen end: 0 sürüyor, 1 kaza, 2 süre doldu
+  step(c, a0, a1) {
+    const s = c.s; c.act[0] = a0; c.act[1] = a1;
+    for (let i = 0; i < HOLD && c.alive; i++) stepCar(c, this.tr);
+    let r = (c.s - s) / (VMAX * DT * HOLD); if (!c.alive) r -= 4; else this.see(c);
+    return { r, end: c.alive ? ++c.n >= c.limit ? 2 : 0 : 1 };
+  }
+}
+const cl = (v, a, b) => v < a ? a : v > b ? b : v;
+function startActor(brain) {
+  const a = new Net([NI, NH, NO], brain, .1); if (!brain) a.w[a.n - 1] = .4; return a;
+}
+
+class PPO {
+  constructor(track, d = {}) {
+    this.pi = startActor(d.brain); this.vf = new Net([NI, 32, 32, 1], d.critic && d.critic[0]); this.ls = Float32Array.from(d.ls || [-.7, -.7]);
+    this.lm = [0, 0]; this.lv = [0, 0]; this.lk = 0; this.steps = d.steps || 0; this.iter = d.iter || 0; this.setTrack(track);
+  }
+  setTrack(t) { this.env = new Env(t); this.roll = []; }
+  dump() { return { brain: this.pi.w, critic: [this.vf.w], ls: this.ls }; }
+  // Bir tur çalışma: bütün arabalarla bir karar topla; yeterince birikince ağı güncelle. Güncelleme olduysa true
+  work() {
+    const { env, pi, vf, ls } = this, row = [];
+    for (const c of env.cars) {
+      const o = c.obs, y = pi.fwd(o), m0 = Math.tanh(y[0]), m1 = Math.tanh(y[1]), e0 = gauss(), e1 = gauss(), a0 = m0 + e0 * Math.exp(ls[0]), a1 = m1 + e1 * Math.exp(ls[1]), v = vf.fwd(o)[0];
+      let { r, end } = env.step(c, cl(a0, -1, 1), cl(a1, -1, 1));
+      if (end === 2) r += RL.GAMMA * vf.fwd(c.obs)[0];
+      row.push({ o, a0, a1, v, r, end, lp: -.5*(e0*e0 + e1*e1) - ls[0] - ls[1] });
+      if (end) env.reset(c);
+    }
+    this.steps += RL.ENV; this.roll.push(row);
+    if (this.roll.length < 96) return false;
+    // Üstünlük (GAE)
+    const all = [];
+    env.cars.forEach((c, i) => { let nv = vf.fwd(c.obs)[0], adv = 0; for (let t = this.roll.length - 1; t >= 0; t--) { const q = this.roll[t][i], k = q.end ? 0 : 1; adv = q.r + RL.GAMMA * nv * k - q.v + RL.GAMMA * .95 * k * adv; q.adv = adv; q.ret = adv + q.v; nv = q.v; all.push(q); } });
+    this.roll = [];
+    let mu = 0, sd = 0; for (const q of all) mu += q.adv; mu /= all.length; for (const q of all) sd += (q.adv - mu)**2; sd = Math.sqrt(sd / all.length) + 1e-6;
+    const B = 256, lr = 1e-3;
+    for (let ep = 0; ep < 6; ep++) {
+      for (let i = all.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [all[i], all[j]] = [all[j], all[i]]; }
+      let kl = 0;
+      for (let b = 0; b + B <= all.length; b += B) {
+        const gl = [0, 0];
+        for (let i = b; i < b + B; i++) {
+          const q = all[i], y = pi.fwd(q.o), m0 = Math.tanh(y[0]), m1 = Math.tanh(y[1]), s0 = Math.exp(ls[0]), s1 = Math.exp(ls[1]), e0 = (q.a0 - m0)/s0, e1 = (q.a1 - m1)/s1;
+          const lp = -.5*(e0*e0 + e1*e1) - ls[0] - ls[1], ratio = Math.exp(lp - q.lp), A = (q.adv - mu) / sd; kl += q.lp - lp;
+          // Kırpılmış hedef: politika eskisinden fazla uzaklaşırsa türev kesilir
+          if (!(A > 0 ? ratio > 1.2 : ratio < .8)) { const k = -A * ratio; pi.back([k * e0/s0 * (1 - m0*m0), k * e1/s1 * (1 - m1*m1)]); gl[0] += k * (e0*e0 - 1); gl[1] += k * (e1*e1 - 1); }
+          vf.back([vf.fwd(q.o)[0] - q.ret]);
+        }
+        pi.adam(lr, 1/B, .5); vf.adam(lr, 1/B, 1); this.lk++;
+        for (const j of [0, 1]) { const g = gl[j]/B - .003; this.lm[j] = .9*this.lm[j] + .1*g; this.lv[j] = .999*this.lv[j] + .001*g*g; ls[j] = cl(ls[j] - lr * (this.lm[j] / (1 - .9**this.lk)) / (Math.sqrt(this.lv[j] / (1 - .999**this.lk)) + 1e-8), -2.5, 0); }
+      }
+      if (kl / all.length > .03) break;
+    }
+    this.iter++; return true;
+  }
+}
+
+class TD3 {
+  constructor(track, d = {}) {
+    const C = [NI + NO, 48, 48, 1], c = d.critic || [];
+    this.pi = startActor(d.brain); this.q = [0, 1].map(i => new Net(C, c[i])); this.pt = startActor(this.pi.w); this.qt = this.q.map(q => new Net(C, q.w));
+    this.steps = d.steps || 0; this.iter = d.iter || 0; this.warm = d.brain ? 0 : 3000; this.cap = 120000; this.debt = 0; this.setTrack(track);
+  }
+  setTrack(t) { this.env = new Env(t); this.mem = []; this.at = 0; this.since = 0; this.seen = 0; }
+  dump() { return { brain: this.pi.w, critic: this.q.map(q => q.w) }; }
+  work() {
+    const { env, pi, mem } = this;
+    env.cars.forEach((c, i) => {
+      const o = c.obs, y = pi.fwd(o), sg = i % 4 === 0 ? .05 : i % 4 === 1 ? .35 : .15;
+      c.n0 = (c.n0 || 0) * .7 + gauss() * sg; c.n1 = (c.n1 || 0) * .7 + gauss() * sg;
+      const rnd = this.seen < this.warm, a0 = cl(rnd ? c.n0 * 2.5 : Math.tanh(y[0]) + c.n0, -1, 1), a1 = cl(rnd ? .4 + c.n1 * 3 : Math.tanh(y[1]) + c.n1, -1, 1), { r, end } = env.step(c, a0, a1);
+      const x = new Float32Array(NI + NO); x.set(o); x[NI] = a0; x[NI+1] = a1;
+      mem[this.at++ % this.cap] = { x, r, o2: c.obs, end }; if (end) { env.reset(c); c.n0 = c.n1 = 0; }
+    });
+    this.steps += RL.ENV; this.seen += RL.ENV; this.since += RL.ENV;
+    if (mem.length > 2000) for (let i = 0; i < 12; i++) this.learn();
+    if (this.since < 1024) return false; this.since = 0; this.iter++; return true;
+  }
+  learn() {
+    const { mem, pi, pt, q, qt } = this, B = 64, x2 = this.x2 ||= new Float32Array(NI + NO), up = ++this.debt % 2 === 0, xs = [];
+    for (let b = 0; b < B; b++) {
+      const e = mem[Math.random() * mem.length | 0]; xs.push(e); let y = e.r;
+      if (e.end !== 1) { const t = pt.fwd(e.o2); x2.set(e.o2); for (const j of [0, 1]) x2[NI+j] = cl(Math.tanh(t[j]) + cl(gauss() * .1, -.25, .25), -1, 1); y += RL.GAMMA * Math.min(qt[0].fwd(x2)[0], qt[1].fwd(x2)[0]); }
+      for (const n of q) n.back([cl(n.fwd(e.x)[0] - y, -5, 5)]);
+    }
+    for (const n of q) n.adam(1e-3, 1/B, 5);
+    if (!up) return;
+    // Sürücü, eleştirmenin daha değerli bulduğu yöne itilir
+    for (const e of xs) { const t = pi.fwd(e.x), m0 = Math.tanh(t[0]), m1 = Math.tanh(t[1]); x2.set(e.x); x2[NI] = m0; x2[NI+1] = m1; q[0].fwd(x2); const g = q[0].back([-1], true); pi.back([g[NI] * (1 - m0*m0) + .002*t[0], g[NI+1] * (1 - m1*m1) + .002*t[1]]); }
+    pi.adam(5e-4, 1/B, 1);
+    const mix = (a, b) => { for (let i = 0; i < a.n; i++) a.w[i] += .01 * (b.w[i] - a.w[i]); }; mix(pt, pi); mix(qt[0], q[0]); mix(qt[1], q[1]);
+  }
+}
+
+// Beynin gürültüsüz hâli başlangıç çizgisinden bir tur sürer
+function examine(brain, track) { const c = newCar(Float32Array.from(brain), track); for (let i = 0; i < 3600 && c.alive; i++) stepCar(c, track); return c; }
+
+// ---------- Arka plan eğitmeni ----------
+// Aynı kod Worker içinde ya da (Worker açılamazsa) sayfanın kendisinde kısa dilimlerle çalışır
+function trainer(post, slice) {
+  let L = null, tr = null, rate = 0, allow = 0, prev = 0, id = 0, on = false;
+  const loop = () => {
+    if (!L || !rate) { on = false; return; }
+    const t0 = performance.now(); allow = Math.min(allow + (t0 - prev) / 1000 * rate, rate, 1e9); prev = t0;
+    while (allow > 0 && performance.now() - t0 < slice) {
+      allow -= RL.ENV;
+      if (L.work()) { const c = examine(L.pi.w, tr); post({ id, iter: L.iter, steps: L.steps, dump: L.dump(), lap: c.lap, far: c.far, t: c.t, path: c.path }); }
+    }
+    setTimeout(loop, allow > 0 ? 0 : 15);
+  };
+  return d => {
+    if (d.pts) { tr = makeTrack(d.pts); id = d.id; L = new (d.kind === 'ppo' ? PPO : TD3)(tr, d.dump || {}); }
+    if ('rate' in d) { rate = d.rate; allow = 0; }
+    if (!on && L && rate) { on = true; prev = performance.now(); setTimeout(loop, 0); }
+  };
+}
+</script>
+
 <script src="sahne3d.js"></script>
 <script>
 {
-// ---------- Arayüz ----------
+// ---------- Durum ----------
 const $ = id => document.getElementById(id), root = document.documentElement;
 const KEY = 'nesil-yarisi-1', sec = v => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const SPEEDS = [[1, '1×'], [3, '3×'], [10, '10×'], [0, 'Turbo']], COL = ['#ffd21f', '#ff4d4d', '#4db8ff', '#ffffff', '#ff9ad5', '#8ef0c0'];
-let track, trackName, brains, cars, gen, hist, champs, best, tick, speed = 3, still = matchMedia('(prefers-reduced-motion:reduce)').matches, playing = !still;
-let mine = null, race = null, night = false, bg, scale = 1, lastFin = '–', acc = 0, prev = 0;
+const dur = s => s < 60 ? Math.round(s) + ' sn' : s < 3600 ? Math.round(s / 60) + ' dk' : (s / 3600).toLocaleString('tr-TR', { maximumFractionDigits: s < 36000 ? 1 : 0 }) + ' saat';
+// Üç eğitim yöntemi: aynı araba, aynı duyular, aynı beyin; yalnızca öğrenme biçimi farklı
+const M = [
+  { id: 'ga', name: 'Genetik', to: 'Genetiğe', unit: 'nesil', col: '#e0141c', line: 'var(--red)' },
+  { id: 'ppo', name: 'PPO', to: 'PPO’ya', unit: 'güncelleme', col: '#2486f0', line: 'var(--blue)' },
+  { id: 'td3', name: 'TD3', to: 'TD3’e', unit: 'güncelleme', col: '#9a45ee', line: 'var(--violet)' }];
+const GA = M[0];
+let track, trackName, mine = null, focus = -1, sel = 0, race = null, view = 'fov', night = false, bg = null, prev = 0, epoch = 0;
+let speed = 3, still = matchMedia('(prefers-reduced-motion:reduce)').matches, playing = !still;
 
-const spawn = () => { cars = brains.map((b, i) => newCar(b, track, { elite: i < 1 && gen > 1 })); tick = 0; };
+const blank = P => Object.assign(P, { hist: [], champs: [], best: null, prog: 0, exp: 0, acc: 0 });
 function setTrack(name, pts) {
   trackName = name;
   track = pts ? makeTrack(pts) : name === 'Rastgele' ? randomTrack() : makeTrack(TRACKS[name]);
-  hist = []; champs = []; best = mine = null; lastFin = '–'; bg = null;
+  M.forEach(P => { blank(P); if (P.dump) P.dump = { ...P.dump, steps: 0 }; }); mine = null; bg = null;
 }
-function fresh() { gen = 1; hist = []; champs = []; best = mine = null; lastFin = '–'; brains = Array.from({ length: +$('pop').value }, randomBrain); }
-const state = () => JSON.stringify({ app: KEY, mine, gen, hist, trackName, pts: track.pts, lastFin, brains: brains.map(b => [...b]),
-  champs: champs.map(c => ({ ...c, brain: [...c.brain] })), best: best && { ...best, path: best.path.map(v => Math.round(v)) } });
+function fresh() {
+  M.forEach(P => { blank(P); P.gen = P === GA ? 1 : 0; P.dump = null; P.brain = null; }); mine = null;
+  GA.brains = Array.from({ length: +$('pop').value }, randomBrain);
+}
+// Penceredeki arabalar. RL yöntemlerinde ilk araba son beynin kendisi, ötekiler aynı beynin deneme yapan hâlleri
+function spawn(P) {
+  P.tick = 0; P.set = null;
+  if (P === GA) P.cars = P.brains.map((b, i) => newCar(b, track, { elite: i < 1 && P.gen > 1 }));
+  else { P.brain ||= startActor().w; P.cars = Array.from({ length: 10 }, (_, i) => newCar(P.brain, track, i ? { jit: .06 + i * .03, j0: 0, j1: 0 } : { elite: true })); }
+}
+
+// ---------- Kayıt ----------
+const state = () => JSON.stringify({ app: KEY, v: 2, mine, trackName, pts: track.pts, panes: M.map(P => ({ id: P.id, gen: P.gen, exp: Math.round(P.exp), prog: P.prog, hist: P.hist,
+  champs: P.champs.map(c => ({ ...c, brain: [...c.brain] })), best: P.best && { ...P.best, path: P.best.path.map(v => Math.round(v)) },
+  brains: P === GA ? P.brains.map(b => [...b]) : undefined,
+  dump: P.dump ? { brain: [...P.dump.brain], critic: P.dump.critic.map(w => Array.from(w, v => +v.toPrecision(6))), ls: P.dump.ls && [...P.dump.ls], steps: P.dump.steps, iter: P.gen } : undefined })) });
 function save() { try { localStorage.setItem(KEY, state()); } catch {} }
 // Kayıt başka yerden gelebilir: her değer önce doğrulanıp sayıya çevrilir, bozuksa hiçbir şey değişmez
 function restore(text) {
   const d = JSON.parse(text), bad = () => { throw Error('Geçersiz kayıt'); };
   const num = v => typeof v === 'number' && isFinite(v) ? v : bad(), arr = (a, lo, hi) => Array.isArray(a) && a.length >= lo && a.length <= hi ? a : bad();
-  const brain = b => upgrade(arr(b, 90, NW).map(num)) || bad();
+  const brain = b => upgrade(arr(b, 90, NW).map(num)) || bad(), nums = (a, n) => Float32Array.from(arr(a, n, n).map(num));
   const pts = arr(d.pts, 4, 60).map(p => arr(p, 2, 2).map(v => num(v) >= 0 && v <= W ? v : bad()));
   if (!trackOk(makeTrack(pts))) bad();
-  const n = { gen: num(d.gen), mine: d.mine ? num(d.mine) : null, brains: arr(d.brains, 4, 80).map(brain),
-    hist: arr(d.hist, 0, 1e6).map(h => ({ g: num(h.g), t: num(h.t), p: num(h.p) })),
-    champs: arr(d.champs, 0, 100).map(c => ({ g: num(c.g), sc: num(c.sc), t: num(c.t), brain: brain(c.brain) })),
-    best: d.best ? { t: num(d.best.t), g: num(d.best.g), path: arr(d.best.path, 0, 1e5).map(num) } : null };
-  setTrack(TRACKS[d.trackName] ? d.trackName : 'Rastgele', pts);
-  ({ gen, mine, brains, hist, champs, best } = n); lastFin = /^\d+\/\d+$/.test(d.lastFin) ? d.lastFin : '–';
-  $('pop').value = [20, 40, 80].includes(brains.length) ? brains.length : 40;
+  // Tek pencereli eski kayıt: genetik penceresine geçer. Deneyim o sürümde ölçülmediği için nesil başına 5 sn ile yaklaşık hesaplanır
+  const old = !d.panes, src = old ? [{ ...d, exp: num(d.gen) * arr(d.brains, 4, 80).length * 5, hist: arr(d.hist, 0, 1e6).map(h => ({ ...h, x: h.g * d.brains.length * 5 })) }] : arr(d.panes, 3, 3);
+  const CR = { ppo: [[NI, 32, 32, 1]], td3: [[NI + NO, 48, 48, 1], [NI + NO, 48, 48, 1]] };
+  const out = src.map((p, i) => {
+    let top = 0;
+    const o = { gen: num(p.gen), exp: num(p.exp),
+      hist: arr(p.hist, 0, 1e6).map(h => ({ g: num(h.g), t: num(h.t), p: num(h.p), x: num(h.x) })).filter(h => { const s = h.t ? 2 + 10 / h.t : h.p; return s > top + 1e-9 && (top = s, true); }),
+      champs: arr(p.champs, 0, 100).map(c => ({ g: num(c.g), sc: num(c.sc), t: num(c.t), brain: brain(c.brain) })),
+      best: p.best ? { t: num(p.best.t), g: num(p.best.g), path: arr(p.best.path, 0, 1e5).map(num) } : null };
+    o.prog = o.hist.reduce((a, h) => Math.max(a, h.p), 0);
+    if (i === 0) o.brains = arr(p.brains, 4, 80).map(brain);
+    else {
+      const q = p.dump, z = CR[M[i].id]; o.dump = null; o.brain = null;
+      if (q) { o.dump = { brain: nums(q.brain, NW), critic: arr(q.critic, z.length, z.length).map((w, k) => nums(w, new Net(z[k]).n)), steps: num(q.steps), iter: num(q.iter) }; if (q.ls) o.dump.ls = nums(q.ls, 2); o.brain = o.dump.brain; }
+    }
+    return o;
+  }), me = d.mine ? num(d.mine) : null;
+  fresh(); setTrack(TRACKS[d.trackName] ? d.trackName : 'Rastgele', pts); mine = me;
+  out.forEach((o, i) => Object.assign(M[i], o));
+  $('pop').value = [20, 40, 80].includes(GA.brains.length) ? GA.brains.length : 40;
 }
 function load() { try { restore(localStorage.getItem(KEY)); return true; } catch { return false; } }
 
-function endGen() {
-  const S = cars.slice().sort((a, b) => score(b, track) - score(a, track)), top = S[0], fin = cars.filter(c => c.lap).length;
-  hist.push({ g: gen, t: top.lap, p: top.far / track.len, f: fin });
-  lastFin = fin + '/' + cars.length;
-  const sc = score(top, track);
-  // Yalnızca ilerleme sağlayan nesillerin şampiyonu saklanır
-  if (!champs.length || sc > champs.at(-1).sc + 1e-9) {
-    champs.push({ g: gen, sc, t: top.lap, brain: top.brain });
-    if (champs.length > 60) champs.splice(1 + Math.random() * 40 | 0, 1);
-  }
-  if (top.lap && (!best || top.lap < best.t - 1e-6)) best = { t: top.lap, g: gen, path: top.path };
-  brains = breed(cars, track, +$('pop').value, $('mut').value / 100);
-  // Nesil erken bitirilirse bile rekor sahibi elenmesin
-  if (sc < champs.at(-1).sc) brains[0] = champs.at(-1).brain;
-  gen++; spawn();
+// ---------- Eğitim ----------
+// Bir yöntemin yeni sonucu: rekor kırdıysa şampiyon olarak saklanır
+function result(P, r) {
+  P.prog = Math.max(P.prog, r.far / track.len);
+  const sc = score(r, track);
+  if (P.champs.length && sc <= P.champs.at(-1).sc + 1e-9) return sc;
+  P.champs.push({ g: P.gen, sc, t: r.lap, brain: Float32Array.from(r.brain) }); if (P.champs.length > 60) P.champs.splice(1 + Math.random() * 40 | 0, 1);
+  P.hist.push({ g: P.gen, t: r.lap, p: r.far / track.len, x: P.exp });
+  if (r.lap) P.best = { t: r.lap, g: P.gen, path: r.path };
+  return sc;
 }
-function step() {
-  if (race) {
-    if (race.wait > 0) { race.wait -= DT; return; }
-    for (const c of race.cars) stepCar(c, track);
-    if (!race.done && race.cars.every(c => !c.alive)) { race.done = true; if (race.duel) finishDuel(); board(); }
-    return;
-  }
+function endGen() {
+  const top = GA.cars.reduce((a, b) => score(b, track) > score(a, track) ? b : a), sc = result(GA, top);
+  GA.brains = breed(GA.cars, track, +$('pop').value, $('mut').value / 100);
+  // Nesil erken bitirilirse bile rekor sahibi elenmesin
+  if (sc < GA.champs.at(-1).sc) GA.brains[0] = GA.champs.at(-1).brain;
+  GA.gen++; spawn(GA); dirty = true;
+}
+function stepPane(P) {
   let live = 0, first = 0;
-  for (const c of cars) { stepCar(c, track); if (c.alive) live++; if (c.lap && (!first || c.lap < first)) first = c.lap; }
-  tick++;
-  if (!live || tick * DT > (first ? first + 5 : 60)) { endGen(); return true; }
+  for (const c of P.cars) { stepCar(c, track); if (c.alive) live++; if (c.lap && (!first || c.lap < first)) first = c.lap; }
+  P.tick++;
+  if (P === GA) { P.exp += live * DT; if (!live || P.tick * DT > (first ? first + 5 : 60)) endGen(); }
+  else if (!live || (!P.cars[0].alive && (P.end = (P.end || 0) + DT) > 1.5)) { P.end = 0; spawn(P); }
+}
+const rlSrc = () => $('sim').textContent + $('rl').textContent + ';onmessage=(f=>e=>f(e.data))(trainer(m=>postMessage(m),30));';
+function onTrained(P, m) {
+  if (m.id !== epoch) return;
+  // Sayılar taşarsa bozuk beyin kaydedilmez; eğitim son şampiyondan yeniden başlar
+  if (!m.dump.brain.every(isFinite) || !m.dump.critic.every(w => w.every(isFinite))) { P.dump = null; return P.send({ kind: P.id, id: epoch, pts: track.pts, dump: { brain: P.champs.at(-1)?.brain, iter: P.gen, steps: m.steps } }); }
+  P.gen = m.iter; P.exp = m.steps * HOLD * DT; P.dump = { ...m.dump, steps: m.steps }; P.brain = m.dump.brain;
+  result(P, { brain: P.brain, lap: m.lap, far: m.far, t: m.t, path: m.path }); dirty = true;
+}
+function boot(P) {
+  P.jobs = [];
+  const local = () => { const f = trainer(m => onTrained(P, m), 5); P.send = f; P.jobs.forEach(f); };
+  try {
+    const w = new Worker(URL.createObjectURL(new Blob([rlSrc()], { type: 'text/javascript' })));
+    w.onmessage = e => { P.ok = true; onTrained(P, e.data); }; w.onerror = () => { if (!P.ok) { w.terminate(); local(); } };
+    P.send = d => { if (!P.ok) P.jobs.push(d); w.postMessage(d); };
+  } catch { local(); }
+}
+let rateNow = -1;
+// Hız düğmesi üç yönteme de aynı deneyim hızını tanır: genetikteki 40 arabalık pist kadar
+function pace() {
+  const r = !playing || race || document.hidden ? 0 : speed ? speed * 600 : 1e7;
+  if (r !== rateNow) { rateNow = r; for (const P of M) if (P !== GA) P.send({ rate: r }); }
+}
+function restart() {
+  epoch++; for (const P of M) { spawn(P); if (P !== GA) P.send({ kind: P.id, id: epoch, pts: track.pts, dump: P.dump && { ...P.dump, iter: P.gen } }); }
 }
 
-function startRace() {
-  const n = Math.min(5, champs.length), pick = [...new Set(Array.from({ length: n }, (_, i) => Math.round(i * (champs.length - 1) / Math.max(1, n - 1))))];
-  race = { cars: pick.map((i, j) => newCar(champs[i].brain, track, { g: champs[i].g, col: COL[j] })) };
-  $('board').hidden = true; playing = true; ui();
+// ---------- Yarışlar ----------
+const champ = P => P.champs.at(-1), ready = () => M.filter(P => P.champs.length), topPane = () => ready().reduce((a, b) => !a || champ(b).sc > champ(a).sc ? b : a, null);
+function begin(r) { race = r; $('board').hidden = true; playing = true; acc = 0; document.activeElement?.blur(); layout(); $('box').scrollIntoView({ block: 'nearest' }); }
+function raceMethods() {
+  const L = ready().sort((a, b) => champ(a).sc - champ(b).sc);
+  begin({ cars: L.map(P => newCar(champ(P).brain, track, { name: P.name, col: P.col })), text: 'Her yöntemin en iyi arabası aynı pistte' });
 }
-// ---------- Oyuncu ile en iyi yapay zeka ----------
+function raceOld(P) {
+  const C = P.champs, n = Math.min(5, C.length), pick = [...new Set(Array.from({ length: n }, (_, i) => Math.round(i * (C.length - 1) / Math.max(1, n - 1))))];
+  begin({ cars: pick.map((i, j) => newCar(C[i].brain, track, { name: `${C[i].g}. ${P.unit}`, col: COL[j] })), text: `${P.name}: eski ve yeni şampiyonlar aynı pistte` });
+}
 const keys = { left: false, right: false, gas: false, brake: false };
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'brake' };
 const letGo = () => { for (const k in keys) keys[k] = false; for (const b of $('pad').children) b.classList.remove('on'); };
 function startDuel() {
-  const ch = champs.at(-1), ai = newCar(ch.brain, track, { g: ch.g, col: '#ffd21f' }), me = newCar(ch.brain, track, { keys, name: 'Sen', col: '#ff3b36' }), t = track.T[0];
+  const P = focus >= 0 && M[focus].champs.length ? M[focus] : topPane(); if (!P) return;
+  const ch = champ(P), ai = newCar(ch.brain, track, { name: P.name, col: '#ffd21f' }), me = newCar(ch.brain, track, { keys, name: 'Sen', col: '#ff3b36' }), t = track.T[0];
   // Yapay zeka öğrendiği yerden, sen hemen sağından başlarsın
-  me.x -= t[1] * 17; me.y += t[0] * 17;
-  letGo(); race = { cars: [ai, me], duel: true, wait: 3 }; targetSet = null; acc = 0;
-  $('board').hidden = true; playing = true; document.activeElement?.blur(); ui();
-  $('box').scrollIntoView({ block: 'nearest' });
+  me.x -= t[1] * 17; me.y += t[0] * 17; letGo();
+  begin({ cars: [ai, me], duel: true, wait: 3 });
 }
 function finishDuel() {
   const [ai, me] = race.cars;
   race.rec = me.lap && (!mine || me.lap < mine);
   if (race.rec) { mine = me.lap; save(); }
-  race.msg = !me.lap ? 'Tur tamamlanmadı' : !ai.lap ? `Kazandın! Yapay zeka kaza yaptı, sen ${sec(me.lap)} sn` :
-    me.lap < ai.lap ? `Kazandın! ${sec(ai.lap - me.lap)} sn farkla` : `Yapay zeka kazandı, ${sec(me.lap - ai.lap)} sn farkla`;
+  race.msg = !me.lap ? 'Tur tamamlanmadı' : !ai.lap ? `Kazandın! ${ai.name} kaza yaptı, sen ${sec(me.lap)} sn` :
+    me.lap < ai.lap ? `Kazandın! ${sec(ai.lap - me.lap)} sn farkla` : `${ai.name} kazandı, ${sec(me.lap - ai.lap)} sn farkla`;
   if (mine) race.msg += race.rec ? ' · kendi rekorun!' : ` · rekorun ${sec(mine)} sn`;
 }
 function duelHud() {
@@ -421,17 +661,20 @@ for (const b of $('pad').children) {
   const set = v => e => { e.preventDefault(); keys[b.dataset.k] = v; b.classList.toggle('on', v); };
   b.onpointerdown = e => { b.setPointerCapture(e.pointerId); set(true)(e); }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = set(false); b.oncontextmenu = e => e.preventDefault();
 }
-
+function stepRace() {
+  if (race.wait > 0) { race.wait -= DT; return; }
+  for (const c of race.cars) stepCar(c, track);
+  if (!race.done && race.cars.every(c => !c.alive)) { race.done = true; if (race.duel) finishDuel(); board(); ui(); }
+}
 function board() {
-  const S = race.cars.slice().sort((a, b) => score(b, track) - score(a, track)), slow = Math.max(...S.map(c => c.lap));
-  $('board').innerHTML = S.map(c => `<div><span>${c.name || 'Nesil ' + c.g}</span><i style="background:${c.col};width:${c.lap ? c.lap / slow * 100 : c.far / track.len * 100}%"></i><span>${c.lap ? sec(c.lap) + ' sn' : 'kaza, %' + Math.round(c.far / track.len * 100)}</span></div>`).join('');
+  const S = race.cars.slice().sort((a, b) => score(b, track) - score(a, track)), slowest = Math.max(...S.map(c => c.lap));
+  $('board').innerHTML = S.map(c => `<div><span>${c.name}</span><i style="background:${c.col};width:${c.lap ? c.lap / slowest * 100 : c.far / track.len * 100}%"></i><span>${c.lap ? sec(c.lap) + ' sn' : 'kaza, %' + Math.round(c.far / track.len * 100)}</span></div>`).join('');
   $('board').hidden = false;
 }
-function endRace() { race = null; $('board').hidden = true; spawn(); ui(); }
+function endRace() { race = null; $('board').hidden = true; layout(); }
 
 // ---------- Çizim ----------
 const cv = $('stage'), cx = cv.getContext('2d');
-function edge(g, side, off) { track.P.forEach((p, i) => { const t = track.T[i]; g[i ? 'lineTo' : 'moveTo'](p[0] - t[1]*side*off, p[1] + t[0]*side*off); }); }
 function scenery() {
   if (track.scene) return track.scene;
   const { P, T, dist } = track, trees = [];
@@ -450,8 +693,8 @@ function scenery() {
   }
   return track.scene = { stand, trees };
 }
-function paintBg() {
-  bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
+function paintBg(w, h) {
+  bg.width = w; bg.height = h; const scale = w / W;
   const g = bg.getContext('2d'), { P, T, K, N, dist } = track;
   g.scale(scale, scale);
   // Biçilmiş çim şeritleri, kenarlara doğru yok olur
@@ -487,81 +730,99 @@ function paintBg() {
     dot(6, 8, r, 'rgba(0,0,0,.2)'); dot(0, 0, r, night ? '#0b2215' : '#2c6b34'); dot(-r*.2, -r*.25, r*.7, night ? '#14351f' : '#3c8440'); dot(-r*.35, -r*.4, r*.34, night ? '#1d4629' : '#5ba354');
   }
 }
-function drawCar(c, col, alpha, big) {
-  cx.save(); cx.globalAlpha = alpha; cx.translate(c.x, c.y); cx.rotate(c.a); cx.scale(big, big);
-  if (night && c.alive) { cx.fillStyle = 'rgba(255,240,190,.13)'; cx.beginPath(); cx.moveTo(10, 0); cx.lineTo(80, -22); cx.lineTo(80, 22); cx.fill(); }
-  cx.fillStyle = 'rgba(0,0,0,.28)'; cx.fillRect(-11, -4, 25, 13);
-  cx.fillStyle = '#121315'; for (const [x, y] of [[-10, -8], [-10, 4.5], [5, -7.5], [5, 4]]) cx.fillRect(x, y, 6, 3.5);
-  cx.fillStyle = col; cx.beginPath(); cx.moveTo(15, -1.5); cx.lineTo(4, -4); cx.lineTo(-4, -5.5); cx.lineTo(-12, -4); cx.lineTo(-12, 4); cx.lineTo(-4, 5.5); cx.lineTo(4, 4); cx.lineTo(15, 1.5); cx.fill();
-  cx.fillRect(12, -7, 3, 14); cx.fillRect(-15, -7, 3.5, 14);
-  cx.fillStyle = '#17191c'; cx.beginPath(); cx.ellipse(-1, 0, 4, 2.6, 0, 0, 7); cx.fill();
-  cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(-1.5, 0, 1.6, 0, 7); cx.fill();
-  if (c.alive && c.th < -.1) { cx.fillStyle = '#ff2a2a'; cx.fillRect(-17, -5, 2, 10); }
-  cx.restore();
+
+function drawCar(g, c, col, alpha, big) {
+  g.save(); g.globalAlpha = alpha; g.translate(c.x, c.y); g.rotate(c.a); g.scale(big, big);
+  if (night && c.alive) { g.fillStyle = 'rgba(255,240,190,.13)'; g.beginPath(); g.moveTo(10, 0); g.lineTo(80, -22); g.lineTo(80, 22); g.fill(); }
+  g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(-11, -4, 25, 13);
+  g.fillStyle = '#121315'; for (const [x, y] of [[-10, -8], [-10, 4.5], [5, -7.5], [5, 4]]) g.fillRect(x, y, 6, 3.5);
+  g.fillStyle = col; g.beginPath(); g.moveTo(15, -1.5); g.lineTo(4, -4); g.lineTo(-4, -5.5); g.lineTo(-12, -4); g.lineTo(-12, 4); g.lineTo(-4, 5.5); g.lineTo(4, 4); g.lineTo(15, 1.5); g.fill();
+  g.fillRect(12, -7, 3, 14); g.fillRect(-15, -7, 3.5, 14);
+  g.fillStyle = '#17191c'; g.beginPath(); g.ellipse(-1, 0, 4, 2.6, 0, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(-1.5, 0, 1.6, 0, 7); g.fill();
+  if (c.alive && c.th < -.1) { g.fillStyle = '#ff2a2a'; g.fillRect(-17, -5, 2, 10); }
+  g.restore();
 }
-// İzlenen araba: önceki neslin en iyisi; o kaza yaparsa pistteki en öndeki
-let target = null, targetSet = null;
-function best1() {
-  if (race?.duel) return targetSet = race.cars, target = race.cars[1];
-  const L = race ? race.cars : cars, lead = () => { let b = null; for (const c of L) if (c.alive && (!b || c.s > b.s)) b = c; return b; };
-  if (targetSet !== L) { targetSet = L; target = race ? L.at(-1) : L[0].elite ? L[0] : null; }
-  if (race && race.done) return target;
-  const l = lead();
-  if (!target || (!target.alive && l) || (!race && !target.elite && l && l.s > target.s + 25)) target = l || target || L.reduce((a, c) => c.far > a.far ? c : a);
-  return target;
+// İzlenen araba: yöntemin en iyisi; o kaza yaparsa ya da bitirirse pistteki en öndeki. S: pencere ya da yarış
+function watch(S) {
+  if (S.duel) return S.cars[1];
+  const L = S.cars; let l = null; for (const c of L) if (c.alive && (!l || c.s > l.s)) l = c;
+  if (S.set !== L) { S.set = L; S.target = S === race ? L.at(-1) : L[0].elite ? L[0] : null; }
+  if (S.done) return S.target;
+  const t = S.target;
+  if (!t || (!t.alive && l) || (S !== race && !t.elite && l && l.s > t.s + 25)) S.target = l || t || L.reduce((a, c) => c.far > a.far ? c : a);
+  return S.target;
 }
-function drawMap(L, z) {
-  cx.drawImage(bg, 0, 0, W, H);
+function drawMap(g, S, best, L, z, cw) {
+  g.drawImage(bg, 0, 0, W, H);
   if (best && $('trace').checked) {
-    const p = best.path; cx.lineWidth = 3; cx.lineCap = 'round';
+    const p = best.path; g.lineWidth = 3; g.lineCap = 'round';
     for (let i = 0; i + 5 < p.length; i += 3) {
-      cx.strokeStyle = `hsl(${Math.max(0, Math.min(1, (p[i+2] - 110) / 170)) * 52},100%,56%)`; cx.globalAlpha = .75;
-      cx.beginPath(); cx.moveTo(p[i], p[i+1]); cx.lineTo(p[i+3], p[i+4]); cx.stroke();
+      g.strokeStyle = `hsl(${Math.max(0, Math.min(1, (p[i+2] - 110) / 170)) * 52},100%,56%)`; g.globalAlpha = .75;
+      g.beginPath(); g.moveTo(p[i], p[i+1]); g.lineTo(p[i+3], p[i+4]); g.stroke();
     }
-    cx.globalAlpha = 1;
+    g.globalAlpha = 1;
   }
-  const big = Math.max(1, (z < 1 ? 11 : 15) / (28 * z * cv.clientWidth / W));
+  const big = Math.max(1, (z < 1 ? 11 : 15) / (28 * z * cw / W));
   if (z === 1 && L.alive && !L.keys && $('rays').checked) {
-    cx.lineWidth = 1.2; cx.strokeStyle = 'rgba(255,255,255,.6)'; cx.fillStyle = '#fff';
-    RAYS.forEach((r, i) => { const x = L.x + Math.cos(L.a + r) * L.ray[i], y = L.y + Math.sin(L.a + r) * L.ray[i]; cx.beginPath(); cx.moveTo(L.x, L.y); cx.lineTo(x, y); cx.stroke(); cx.beginPath(); cx.arc(x, y, 3, 0, 7); cx.fill(); });
+    g.lineWidth = 1.2; g.strokeStyle = 'rgba(255,255,255,.6)'; g.fillStyle = '#fff';
+    RAYS.forEach((r, i) => { const x = L.x + Math.cos(L.a + r) * L.ray[i], y = L.y + Math.sin(L.a + r) * L.ray[i]; g.beginPath(); g.moveTo(L.x, L.y); g.lineTo(x, y); g.stroke(); g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); });
   }
-  if (race) for (const c of race.cars) {
-    drawCar(c, c.col, c.alive || c.lap ? 1 : .5, big);
-    const f = Math.max(17, 13 * W / cv.clientWidth); cx.font = `700 ${f}px "Saira Condensed",sans-serif`; cx.lineWidth = 4; cx.strokeStyle = '#111'; cx.fillStyle = c.col; cx.textAlign = 'center';
-    if (!c.lap && z === 1) { const n = c.name || 'Nesil ' + c.g; cx.strokeText(n, c.x, c.y - 16*big); cx.fillText(n, c.x, c.y - 16*big); }
+  if (S === race) for (const c of race.cars) {
+    drawCar(g, c, c.col, c.alive || c.lap ? 1 : .5, big);
+    const f = Math.max(17, 13 * W / cw); g.font = `700 ${f}px "Saira Condensed",sans-serif`; g.lineWidth = 4; g.strokeStyle = '#111'; g.fillStyle = c.col; g.textAlign = 'center';
+    if (!c.lap && z === 1) { g.strokeText(c.name, c.x, c.y - 16*big); g.fillText(c.name, c.x, c.y - 16*big); }
   } else {
-    for (const c of cars) if (!c.alive && !c.lap) drawCar(c, '#8b9097', .35, big);
-    for (const c of cars) if (c.alive && c !== L) drawCar(c, c.elite ? '#ffd21f' : '#5cc0f5', c.elite ? 1 : .8, big);
-    if (L.alive) drawCar(L, '#ff3b36', 1, big);
+    for (const c of S.cars) if (!c.alive && !c.lap) drawCar(g, c, '#8b9097', .35, big);
+    for (const c of S.cars) if (c.alive && c !== L) drawCar(g, c, '#e6ebf0', .8, big);
+    if (L.alive) drawCar(g, L, S.col, 1, big);
   }
 }
 
-let view = 'fov';
-let slow = 0, S3 = null, sceneOf = null, sceneNight = null, last = 0;
+let slow = 0, S3 = null, sceneOf = null, sceneNight = null, last = 0, turn = 0;
 try { S3 = makeScene($('gl')); } catch (e) { console.warn('3B görünüm açılamadı', e); }
-const show3 = () => S3 && view !== 'map' && (race || speed > 0 || !playing);
+// Turbo'da genetik nesiller saniyede onlarca kez değiştiği için yalnızca o pencere haritaya döner
+const show3 = S => S3 && view !== 'map' && (S === race || S !== GA || speed > 0 || !playing);
+const single = () => race || focus >= 0;
 function prepare() {
-  if (!S3) return paintBg();
+  const w = 1200, h = 700; bg = document.createElement('canvas');
+  if (!S3) return paintBg(w, h);
   if (sceneOf !== track || sceneNight !== night) { S3.setTrack(track, scenery(), night); sceneOf = track; sceneNight = night; }
-  bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
-  S3.topView(cv.width, cv.height); bg.getContext('2d').drawImage(S3.canvas, 0, 0); S3.fit(cv.width, cv.height); slow = 0;
+  bg.width = w * 1.5; bg.height = h * 1.5; S3.topView(bg.width, bg.height); bg.getContext('2d').drawImage(S3.canvas, 0, 0); fitted = ''; slow = 0;
+}
+let fitted = '';
+function fit(c) { const k = c.width + 'x' + c.height; if (S3 && fitted !== k) { fitted = k; S3.fit(c.width, c.height); } }
+// S'yi verilen tuvale çizer; blit: 3B kare ortak tuvalden kopyalanır
+function paint(c, g, S, best, now, dt, blit) {
+  const L = watch(S), on = show3(S), k = c.width / W, cw = c.clientWidth;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+  if (on) {
+    fit(c);
+    S3.render({ key: S === race ? 'race' : S.id, L, list: S.cars, col: S.col, mode: view, best, trace: $('trace').checked, rays: $('rays').checked && !S.duel, race: S === race ? race : null, duel: !!S.duel, now, dt: playing ? dt : 0, rate: S === race ? 1 : speed || 3, still });
+    if (blit) g.drawImage(S3.canvas, 0, 0, c.width, c.height);
+  }
+  g.setTransform(k, 0, 0, k, 0, 0);
+  if (on) {
+    // Köşede kuş bakışı harita
+    const z = cw < 600 ? .34 : .25;
+    g.save(); g.translate(W - W*z - 16, 16); g.scale(z, z); g.beginPath(); g.roundRect(0, 0, W, H, 36); g.lineWidth = 12; g.strokeStyle = '#fff'; g.stroke(); g.clip();
+    drawMap(g, S, best, L, z, cw); g.restore();
+  } else drawMap(g, S, best, L, 1, cw);
+  return L;
 }
 function draw(now) {
   if (!bg) prepare();
-  const L = best1(), on = show3(), dt = Math.min(.05, (now - last) / 1000); last = now;
-  cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.setTransform(scale, 0, 0, scale, 0, 0);
-  $('gl').style.visibility = on ? '' : 'hidden';
-  if (on) {
-    S3.render({ L, list: race ? race.cars : cars, mode: view, best, trace: $('trace').checked, rays: $('rays').checked && !race?.duel, race, duel: !!race?.duel, now, dt: playing ? dt : 0, rate: race ? 1 : speed, still });
-    // Köşede kuş bakışı harita
-    const z = cv.clientWidth < 600 ? .34 : .25;
-    cx.save(); cx.translate(W - W*z - 16, 16); cx.scale(z, z); cx.beginPath(); cx.roundRect(0, 0, W, H, 36); cx.lineWidth = 12; cx.strokeStyle = '#fff'; cx.stroke(); cx.clip();
-    drawMap(L, z); cx.restore();
-  } else drawMap(L, 1);
-  if (race?.duel) duelHud();
-  drawNet(race?.duel ? race.cars[0] : L);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (single()) {
+    const S = race || M[focus]; $('gl').style.visibility = show3(S) ? '' : 'hidden';
+    paint(cv, cx, S, race ? topPane()?.best : S.best, now, dt, false);
+    if (race?.duel) duelHud();
+  } else {
+    // Yavaş cihazda pencereler sırayla tazelenir
+    turn++; M.forEach((P, i) => { P.wait = (P.wait || 0) + dt; if (P.seen !== false && (!S3 || !S3.level() || turn % 3 === i)) { paint(P.cv, P.cx, P, P.best, now, P.wait, true); P.wait = 0; } });
+  }
+  drawNet(race ? race.cars[0] : watch(M[sel]));
 }
-
 const nv = $('net'), nx = nv.getContext('2d');
 let ink = '#111';
 function drawNet(c) {
@@ -582,87 +843,113 @@ function drawNet(c) {
   [Math.abs(s) < .1 ? 'Düz' : s < 0 ? 'Sola kır' : 'Sağa kır', t >= 0 ? 'Gaz' : 'Fren'].forEach((n, o) => { node(X[2], yo(o), c.out[o], 11); nx.fillStyle = ink; nx.textAlign = 'left'; nx.fillText(n, X[2] + 18, yo(o) - 8); nx.fillText('%' + Math.round(Math.abs(c.out[o]) * 100), X[2] + 18, yo(o) + 9); });
 }
 
+
+// Üç yöntemin o ana kadarki en iyi turu, harcanan sürüş deneyimine göre (logaritmik)
+let hover = null;
 function chart() {
-  const el = $('chart'), w = el.clientWidth, h = el.clientHeight, D = hist.filter(d => d.t);
-  if (!D.length) {
-    const p = hist.length ? Math.round(Math.max(...hist.map(d => d.p)) * 100) : 0;
-    el.innerHTML = `<line x1="0" x2="${w}" y1="${h-26}" y2="${h-26}" stroke="var(--line)"/><text x="${w/2}" y="${h/2 - 10}" text-anchor="middle">Henüz turu bitiren araba yok.</text><text x="${w/2}" y="${h/2 + 12}" text-anchor="middle">En iyi ilerleme: %${p}</text>`;
+  const el = $('chart'), w = el.clientWidth, h = el.clientHeight, S = M.map(P => ({ P, D: P.hist.filter(d => d.t) })).filter(s => s.D.length);
+  if (!S.length) {
+    el.innerHTML = `<line x1="0" x2="${w}" y1="${h-26}" y2="${h-26}" stroke="var(--line)"/><text x="${w/2}" y="${h/2 - 24}" text-anchor="middle">Henüz turu bitiren yok. En iyi ilerleme:</text>` + M.map((P, i) => `<text x="${w/2}" y="${h/2 + 2 + i*22}" text-anchor="middle" style="fill:${P.line};font-weight:600">${P.name} %${Math.round(P.prog * 100)}</text>`).join('');
     return;
   }
-  const g0 = hist[0].g, g1 = Math.max(hist.at(-1).g, g0 + 5), lo = Math.min(...D.map(d => d.t)), hi = Math.max(...D.map(d => d.t)), pad = Math.max(.4, (hi - lo) * .12);
-  const X = g => 44 + (g - g0) / (g1 - g0) * (w - 60), Y = t => 30 + (hi + pad - t) / (hi - lo + 2*pad) * (h - 64);
-  const st = [.2, .5, 1, 2, 5, 10, 20].find(s => (hi - lo + 2*pad) / s <= 5) || 40; let s = '';
+  const all = S.flatMap(s => s.D), x0 = Math.max(1, Math.min(...all.map(d => d.x)) * .8), x1 = Math.max(x0 * 3, ...S.map(s => s.P.exp)), lo = Math.min(...all.map(d => d.t)), hi = Math.min(Math.max(...all.map(d => d.t)), lo * 1.9), pad = Math.max(.3, (hi - lo) * .08), bot = h - 28;
+  const X = x => 44 + Math.log(Math.max(x, x0) / x0) / Math.log(x1 / x0) * (w - 52), Y = t => 26 + (Math.min(hi, t) === t ? (hi + pad - t) / (hi - lo + 2*pad) : 0) * (bot - 26);
+  const st = [.2, .5, 1, 2, 5, 10, 20].find(s => (hi - lo + 2*pad) / s <= 6) || 40; let s = '';
   for (let t = Math.ceil((lo - pad) / st) * st; t <= hi + pad; t += st) s += `<line x1="44" x2="${w}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="36" y="${Y(t) + 4}" text-anchor="end">${t.toLocaleString('tr-TR', { maximumFractionDigits: 1 })}</text>`;
-  s += `<text x="44" y="${h - 6}">Nesil ${g0}</text><text x="${w}" y="${h - 6}" text-anchor="end">Nesil ${g1}</text>`;
-  s += `<defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--red)" stop-opacity=".32"/><stop offset="1" stop-color="var(--red)" stop-opacity="0"/></linearGradient></defs><polygon points="${X(D[0].g)},${h - 26} ${D.map(d => X(d.g) + ',' + Y(d.t)).join(' ')} ${X(D.at(-1).g)},${h - 26}" fill="url(#cg)"/>`;
-  s += `<polyline points="${D.map(d => X(d.g) + ',' + Y(d.t)).join(' ')}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/>`;
-  const e = D.at(-1), r = X(e.g) > w - 90;
-  s += `<circle cx="${X(e.g)}" cy="${Y(e.t)}" r="5" fill="var(--red)"/><text x="${X(e.g) + (r ? 4 : 10)}" y="${Y(e.t) - 11}" text-anchor="${r ? 'end' : 'start'}" style="fill:var(--ink);font-weight:600">${sec(e.t)} sn</text>`;
-  // Gösterilen nesil: işaretçinin altındaki, yoksa sonuncu
-  if (hover !== null) {
-    const d = D.reduce((a, b) => Math.abs(X(b.g) - hover) < Math.abs(X(a.g) - hover) ? b : a), x = X(d.g), tx = Math.max(90, Math.min(w - 62, x));
-    s += `<line x1="${x}" x2="${x}" y1="20" y2="${h - 26}" stroke="var(--dim)" stroke-dasharray="3 3"/><circle cx="${x}" cy="${Y(d.t)}" r="5" fill="var(--sheet)" stroke="var(--red)" stroke-width="2.5"/><rect x="${tx - 62}" y="0" width="124" height="22" rx="4" fill="var(--ink)"/><text x="${tx}" y="16" text-anchor="middle" style="fill:var(--sheet);font-weight:600">Nesil ${d.g}: ${sec(d.t)} sn</text>`;
+  let px = -99; for (const t of [10, 60, 600, 3600, 36000, 360000, 3600000]) if (t >= x0 && t <= x1 && X(t) - px > 60 && X(t) < w - 24) { px = X(t); s += `<line x1="${px}" x2="${px}" y1="26" y2="${bot}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${px}" y="${h - 8}" text-anchor="middle">${dur(t)}</text>`; }
+  const ends = S.map(({ P, D }) => {
+    let q = `M${X(D[0].x)} ${Y(D[0].t)}`; for (let i = 1; i < D.length; i++) q += `H${X(D[i].x)}V${Y(D[i].t)}`; q += `H${X(P.exp)}`;
+    s += `<path d="${q}" fill="none" stroke="${P.line}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${X(P.exp)}" cy="${Y(D.at(-1).t)}" r="4.5" fill="${P.line}"/>`;
+    return { P, x: X(P.exp), y: Y(D.at(-1).t) - 9, t: D.at(-1).t };
+  }).sort((a, b) => a.y - b.y);
+  // Etiketler üst üste binmesin
+  for (let i = ends.length - 2; i >= 0; i--) if (Math.abs(ends[i].x - ends[i+1].x) < 100) ends[i].y = Math.min(ends[i].y, ends[i+1].y - 17);
+  if (hover === null) for (const e of ends) s += `<text x="${Math.max(100, e.x)}" y="${Math.max(12, e.y)}" text-anchor="end" style="fill:${e.P.line};font-weight:600;paint-order:stroke;stroke:var(--sheet);stroke-width:4px">${e.P.name} ${sec(e.t)}</text>`;
+  else {
+    const hx = Math.max(44, Math.min(w, hover)), x = x0 * Math.exp((hx - 44) / (w - 52) * Math.log(x1 / x0)), tx = Math.max(44, Math.min(w - 150, hx + 8));
+    s += `<line x1="${hx}" x2="${hx}" y1="20" y2="${bot}" stroke="var(--dim)" stroke-dasharray="3 3"/><rect x="${tx}" y="22" width="150" height="${26 + S.length*19}" rx="5" fill="var(--ink)"/><text x="${tx + 10}" y="40" style="fill:var(--sheet);font-weight:600">${dur(x)} deneyimde</text>` +
+      S.map(({ P, D }, i) => { const d = D.filter(d => d.x <= x).at(-1); return `<text x="${tx + 10}" y="${59 + i*19}" style="fill:var(--sheet)">${P.name}: ${x > P.exp * 1.02 ? 'daha gelmedi' : d ? sec(d.t) + ' sn' : 'bitiremedi'}</text>`; }).join('');
   }
   el.innerHTML = s;
 }
-let hover = null;
 $('chart').onpointermove = e => { hover = e.clientX - $('chart').getBoundingClientRect().left; chart(); };
 $('chart').onpointerleave = () => { hover = null; chart(); };
+
+// ---------- Düğmeler ve yazılar ----------
+let dirty = false;
+function layout() {
+  const one = !!single(); $('box').hidden = !one; $('wins').hidden = one; document.body.classList.toggle('duel', !!race?.duel);
+  fitted = ''; if (focus >= 0) sel = focus; resize(); ui();
+}
 function ui() {
-  for (const b of $('view').children) b.setAttribute('aria-pressed', b.dataset.v === view);
-  $('fGen').textContent = gen; $('fBest').textContent = best ? sec(best.t) + ' sn' : '–'; $('fFin').textContent = lastFin;
+  const press = (id, f) => { for (const b of $(id).children) b.setAttribute('aria-pressed', f(b)); };
+  press('view', b => b.dataset.v === view); press('speed', b => +b.dataset.s === speed); press('pick', b => +b.dataset.i === sel);
+  const T = topPane();
+  M.forEach((P, i) => {
+    $('r' + i).textContent = P.best ? sec(P.best.t) + ' sn' : '%' + Math.round(P.prog * 100);
+    $('n' + i).textContent = `${P.best ? 'rekor tur' : 'yolun en uzağı'} · ${P.gen}. ${P.unit} · ${dur(P.exp)} deneyim`;
+    P.el.classList.toggle('lead', P === T && !!P.best);
+  });
+  $('fBest').textContent = T?.best ? `${T.name} ${sec(T.best.t)}` : '–'; $('fMine').textContent = mine ? sec(mine) : '–';
   $('play').textContent = playing ? 'Duraklat' : 'Devam et';
-  $('race').textContent = race ? 'Eğitime dön' : 'Şampiyonları yarıştır'; $('race').disabled = !race && champs.length < 2;
-  $('duel').disabled = !champs.length; $('duel').textContent = race?.duel ? 'Tekrar yarış' : 'En iyiye karşı sür'; document.body.classList.toggle('duel', !!race?.duel);
-  $('skip').disabled = !!race; $('mutOut').textContent = '%' + $('mut').value;
-  for (const b of $('speed').children) b.setAttribute('aria-pressed', +b.dataset.s === speed);
-  const D = hist.filter(d => d.t);
-  $('chartNote').textContent = D.length > 1 && D[0].t - best.t > .005 ? `Saniye. İlk biten turdan (nesil ${D[0].g}) bu yana ${sec(D[0].t - best.t)} sn hızlandı.` : 'Her nesilde turu bitiren en hızlı araba, saniye. Aşağı indikçe hızlanıyor.';
-  chart();
+  $('back').hidden = !single(); $('back').textContent = race ? 'Eğitime dön' : 'Üç pencereye dön';
+  $('race').hidden = !!race; $('race').disabled = ready().length < 2; $('old').hidden = !!race || focus < 0; $('old').disabled = focus < 0 || M[focus].champs.length < 2;
+  $('duel').disabled = !T; $('duel').textContent = race?.duel ? 'Tekrar yarış' : focus >= 0 ? M[focus].to + ' karşı sür' : 'En iyiye karşı sür';
+  $('skip').disabled = !!race; $('mutOut').textContent = '%' + $('mut').value; chart();
 }
 function say() {
-  const L = best1(), pc = Math.max(0, Math.min(100, Math.round(L.far / track.len * 100)));
-  $('say').textContent = race ? race.done ? race.msg || 'Yarış bitti' : race.duel ? matchMedia('(any-pointer:coarse)').matches ? 'Rakibin: nesil ' + race.cars[0].g : `Rakibin: nesil ${race.cars[0].g} · Ok tuşları ya da WASD ile sür · R baştan · Esc çıkış` : 'Eski ve yeni şampiyonlar aynı pistte' :
-    `${cars.filter(c => c.alive).length} araba pistte · ilerleme %${pc} · ${Math.round(L.v * .9)} km/sa` + (view !== 'map' && !show3() ? S3 ? ' · Turbo’da kuş bakışı' : ' · 3B açılamadı' : '');
+  let t;
+  if (race) t = race.done ? race.msg || 'Yarış bitti' : race.duel ? `Rakibin: ${race.cars[0].name}` + (matchMedia('(any-pointer:coarse)').matches ? '' : ' · Ok tuşları ya da WASD ile sür · R baştan · Esc çıkış') : race.text;
+  else if (focus >= 0) { const P = M[focus], L = watch(P); t = `${P.name} · ${P.cars.filter(c => c.alive).length} araba pistte · ilerleme %${Math.max(0, Math.min(100, Math.round(L.far / track.len * 100)))} · ${Math.round(L.v * .9)} km/sa`; }
+  else { const D = M.filter(P => P.best).sort((a, b) => a.best.t - b.best.t); t = !D.length ? 'Üç yöntem aynı pisti sıfırdan öğreniyor' : D.length < 2 ? `Turu ilk bitiren: ${D[0].name}` : `Önde ${D[0].name}, ${D[1].name} ${sec(D[1].best.t - D[0].best.t)} sn geride`; }
+  if (view !== 'map' && !S3) t += ' · 3B açılamadı'; else if (!race && !speed && playing && view !== 'map' && focus <= 0) t += ' · Turbo’da genetik kuş bakışı';
+  if ($('say').textContent !== t) $('say').textContent = t;
 }
-
 function resize() {
-  const d = Math.min(2, devicePixelRatio || 1), w = Math.round(cv.clientWidth * d);
-  if (!w) return;
-  cv.width = w; cv.height = Math.round(w * H / W); scale = w / W; bg = null; chart();
+  const d = Math.min(2, devicePixelRatio || 1);
+  for (const c of [cv, ...M.map(P => P.cv)]) { const w = Math.round(c.clientWidth * d); if (w && c.width !== w) { c.width = w; c.height = Math.round(w * H / W); } }
+  chart();
 }
 function theme() {
   const m = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number); night = m[1] < (m[1] <= 1 ? .4 : 100);
   ink = getComputedStyle(document.body).color; bg = null;
 }
+let acc = 0;
 function frame(now) {
-  const dt = Math.min(.05, (now - prev) / 1000); prev = now;
+  const dt = Math.min(.05, (now - prev) / 1000); prev = now; pace();
   // 3B görünüm sürekli 30 karenin altındaysa kaliteyi düşür
-  if (show3() && dt > 0) { slow = dt > .034 ? slow + 1 : Math.max(0, slow - 2); if (slow > 45) { slow = 0; S3.lower(); } }
+  if (S3 && view !== 'map' && dt > 0) { slow = dt > .034 ? slow + 1 : Math.max(0, slow - 2); if (slow > 45) { slow = 0; if (S3.lower()) fitted = ''; } }
   if (playing) {
-    let ended = false; const t0 = performance.now(), sp = race ? 1 : speed;
-    if (!sp) while (performance.now() - t0 < 13) { for (let i = 0; i < 20; i++) ended = step() || ended; }
-    else { acc += dt * sp; while (acc >= DT) { acc -= DT; ended = step() || ended; if (performance.now() - t0 > 25) { acc = 0; break; } } }
-    if (ended) { ui(); if (now - (frame.saved || 0) > 2000) { frame.saved = now; save(); } }
+    const t0 = performance.now();
+    const run = (S, sp, f) => { S.acc = Math.min((S.acc || 0) + dt * sp, .5); while (S.acc >= DT) { S.acc -= DT; f(S); if (performance.now() - t0 > 25) { S.acc = 0; break; } } };
+    if (race) run(race, 1, stepRace);
+    else {
+      for (const P of M) if (P !== GA && (focus < 0 || M[focus] === P)) run(P, speed || 3, stepPane);
+      if (!speed) while (performance.now() - t0 < 12) for (let i = 0; i < 20; i++) stepPane(GA); else run(GA, speed, stepPane);
+    }
+    if (dirty && now - (frame.ui || 0) > 250) { dirty = false; frame.ui = now; ui(); if (now - (frame.saved || 0) > 4000) { frame.saved = now; save(); } }
   }
   draw(now); say(); requestAnimationFrame(frame);
 }
 
+M.forEach((P, i) => { P.el = $('w' + i); P.cv = $('c' + i); P.cx = P.cv.getContext('2d'); $('b' + i).onclick = P.cv.onclick = () => { focus = i; layout(); }; });
 $('speed').innerHTML = SPEEDS.map(([s, t]) => `<button data-s="${s}">${t}</button>`).join('');
+$('pick').innerHTML = M.map((P, i) => `<button data-i="${i}">${P.name}</button>`).join('');
 $('track').innerHTML = [...Object.keys(TRACKS), 'Rastgele'].map(n => `<option value="${n}">${n === 'Rastgele' ? 'Rastgele pist' : n}</option>`).join('');
-$('speed').onclick = e => { if (e.target.dataset.s) { speed = +e.target.dataset.s; acc = 0; ui(); } };
+$('speed').onclick = e => { if (e.target.dataset.s) { speed = +e.target.dataset.s; ui(); } };
+$('pick').onclick = e => { if (e.target.dataset.i) { sel = +e.target.dataset.i; if (focus >= 0 && !race) { focus = sel; layout(); } else ui(); } };
 $('play').onclick = () => { playing = !playing; ui(); };
 $('skip').onclick = () => { endGen(); ui(); save(); };
-$('duel').onclick = startDuel;
-$('race').onclick = () => race ? endRace() : startRace();
+$('duel').onclick = startDuel; $('race').onclick = raceMethods; $('old').onclick = () => raceOld(M[focus]);
+$('back').onclick = () => { if (race) endRace(); else { focus = -1; layout(); } };
 $('mut').oninput = ui;
-$('track').onchange = e => { setTrack(e.target.value); endRace(); save(); };
-$('reset').onclick = () => { fresh(); endRace(); playing = true; ui(); save(); };
+$('track').onchange = e => { setTrack(e.target.value); restart(); endRace(); save(); };
+$('reset').onclick = () => { fresh(); restart(); playing = true; endRace(); save(); };
 $('view').onclick = e => { if (e.target.dataset.v) { view = e.target.dataset.v; try { localStorage.setItem(KEY + '-v', view); } catch {} ui(); } };
 // ---------- Dosyaya kaydet / dosyadan yükle ----------
 const tell = t => $('fileMsg').textContent = t, dl = window.claude?.use ? claude.use('downloads') : null;
 $('saveFile').onclick = async () => {
-  const filename = `nesil-yarisi-nesil-${gen}.json`, data = state();
+  const filename = `nesil-yarisi-${GA.gen}-${M[1].gen}-${M[2].gen}.json`, data = state();
   if (!dl) { // Bilgisayardan açılan kopya: tarayıcının kendi indirmesi
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000); return tell(filename + ' indiriliyor.');
@@ -675,15 +962,18 @@ $('saveFile').onclick = async () => {
 $('openFile').onclick = () => $('file').click();
 $('file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { restore(await f.text()); $('track').value = trackName; endRace(); save(); tell(`${f.name} yüklendi: nesil ${gen}.`); }
+  try { restore(await f.text()); $('track').value = trackName; restart(); endRace(); save(); tell(`${f.name} yüklendi.`); }
   catch { tell('Bu dosya bir yarış kaydı değil ya da bozuk. Şimdiki eğitimin değişmedi.'); }
 };
-addEventListener('pagehide', save);
+
+addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { pace(); if (document.hidden) save(); });
 
 try { const v = localStorage.getItem(KEY + '-v'); if (['map', 'chase'].includes(v)) view = v; } catch {}
-if (!load()) { setTrack('Kıvrımlı vadi'); fresh(); }
-$('track').value = trackName; spawn(); theme(); resize(); ui();
-const ro = new ResizeObserver(resize); ro.observe(cv); ro.observe($('chart'));
+if (!load()) { fresh(); setTrack('Kıvrımlı vadi'); }
+for (const P of M) if (P !== GA) boot(P);
+$('track').value = trackName; restart(); theme(); layout();
+const ro = new ResizeObserver(resize); for (const e of [cv, $('chart'), ...M.map(P => P.cv)]) ro.observe(e);
+const io = new IntersectionObserver(es => es.forEach(e => { M.find(P => P.cv === e.target).seen = e.isIntersecting; })); M.forEach(P => io.observe(P.cv));
 const mo = new MutationObserver(theme); mo.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme);
 requestAnimationFrame(t => { prev = t; frame(t); });

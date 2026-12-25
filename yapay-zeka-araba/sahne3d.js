@@ -7,7 +7,9 @@ function makeScene(canvas) {
   const lin = h => new T3.Color(h).convertSRGBToLinear();
   const scene = new T3.Scene(), cam = new T3.PerspectiveCamera(56, W / H, 1, 6500);
   const EYEX = -3.4, EYEY = 7.6, MAXCARS = 90;
-  let world = null, night = false, track = null, pathMesh = null, pathOf = null, envRT = null;
+  let world = null, night = false, track = null, envRT = null;
+
+  const views = new Map(); // her pencerenin kendi kamerası ve rekor izi
 
   // ---- Geometri yardımcıları ----
   // Parçaları köşe renkleriyle tek geometride birleştirir
@@ -113,14 +115,14 @@ function makeScene(canvas) {
   const sky = new T3.Mesh(new T3.SphereGeometry(5000, 32, 20), skyM); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 
   // ---- Duman ve toz ----
-  const NP = 260, puffs = Array.from({ length: NP }, () => ({ life: 0 })); let pi = 0;
+  const NP = 260, puffs = Array.from({ length: NP }, () => ({ life: 0 })); let pi = 0, now3 = '';
   const pg = new T3.BufferGeometry(), pp = new Float32Array(NP * 3), pa = new Float32Array(NP * 2);
   pg.setAttribute('position', new T3.BufferAttribute(pp, 3)); pg.setAttribute('k', new T3.BufferAttribute(pa, 2));
   const puffM = new T3.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: 1 }, col: { value: new T3.Color() } },
     vertexShader: 'attribute vec2 k; varying float a; uniform float px; void main(){ a = k.x; vec4 m = modelViewMatrix * vec4(position, 1.); gl_PointSize = min(k.y * px / max(1., -m.z), 400.); gl_Position = projectionMatrix * m; if (-m.z < 12.) a = 0.; }',
     fragmentShader: 'varying float a; uniform vec3 col; void main(){ float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(col, a * smoothstep(1., .1, r)); }' });
   const pts = new T3.Points(pg, puffM); pts.frustumCulled = false; pts.renderOrder = 20; scene.add(pts);
-  const puff = (x, y, z, s) => { const p = puffs[pi++ % NP]; Object.assign(p, { x: x + Math.random()*3 - 1.5, y, z: z + Math.random()*3 - 1.5, vx: Math.random()*8 - 4, vz: Math.random()*8 - 4, s, life: 1 }); };
+  const puff = (x, y, z, s) => { const p = puffs[pi++ % NP]; Object.assign(p, { o: now3, x: x + Math.random()*3 - 1.5, y, z: z + Math.random()*3 - 1.5, vx: Math.random()*8 - 4, vz: Math.random()*8 - 4, s, life: 1 }); };
 
   // ---- Sensör çizgileri ve viraj öngörüsü ----
   const rayG = new T3.BufferGeometry(); rayG.setAttribute('position', new T3.BufferAttribute(new Float32Array(NR * 6), 3));
@@ -152,8 +154,8 @@ function makeScene(canvas) {
 
   function setTrack(tr, scen, nt) {
     if (world) { scene.remove(world); dispose(world); }
-    if (pathMesh) { scene.remove(pathMesh); dispose(pathMesh); } pathMesh = pathOf = null;
-    track = tr; night = nt; world = new T3.Group(); scene.add(world); camOf = null; for (const p of puffs) p.life = 0;
+    for (const v of views.values()) { if (v.pathMesh) { scene.remove(v.pathMesh); dispose(v.pathMesh); } } views.clear();
+    track = tr; night = nt; world = new T3.Group(); scene.add(world); for (const p of puffs) p.life = 0;
     const { P, T, K, N, dist, bend } = tr;
     // Gün / gece
     skyM.uniforms.night.value = envM.uniforms.night.value = +nt; scene.fog = new T3.Fog(nt ? '#1a2c3f' : '#c6dbe4', 420, 3000); R.toneMappingExposure = nt ? 1.15 : 1;
@@ -229,9 +231,9 @@ function makeScene(canvas) {
   }
 
   // Rekor izi: hıza göre renkli şerit
-  function setPath(best) {
-    if (pathMesh) { scene.remove(pathMesh); dispose(pathMesh); pathMesh = null; }
-    pathOf = best; if (!best) return;
+  function setPath(v, best) {
+    if (v.pathMesh) { scene.remove(v.pathMesh); dispose(v.pathMesh); v.pathMesh = null; }
+    v.pathOf = best; if (!best) return;
     const p = best.path, pos = [], col = [], idx = [], c = new T3.Color(), n = p.length / 3;
     for (let i = 0; i < n; i++) {
       const a = Math.max(0, i - 1)*3, b = Math.min(n - 1, i + 1)*3, dx = p[b] - p[a], dy = p[b+1] - p[a+1], l = Math.hypot(dx, dy) || 1;
@@ -240,7 +242,7 @@ function makeScene(canvas) {
       if (i < n - 1) idx.push(i*2, i*2+1, i*2+2, i*2+2, i*2+1, i*2+3);
     }
     const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    pathMesh = new T3.Mesh(g, new T3.MeshBasicMaterial({ vertexColors: true, side: T3.DoubleSide, depthTest: false, depthWrite: false })); pathMesh.renderOrder = -1; pathMesh.frustumCulled = false; scene.add(pathMesh);
+    v.pathMesh = new T3.Mesh(g, new T3.MeshBasicMaterial({ vertexColors: true, side: T3.DoubleSide, depthTest: false, depthWrite: false })); v.pathMesh.renderOrder = -1; v.pathMesh.frustumCulled = false; scene.add(v.pathMesh);
   }
 
   function size(w, h) { R.setPixelRatio(1); R.setSize(w, h, false); puffM.uniforms.px.value = h * .95; }
@@ -255,7 +257,7 @@ function makeScene(canvas) {
   // Haritanın arka planı: aynı sahnenin tepeden çekilmiş tek karesi
   function topView(w, h) {
     size(w, h); const o = new T3.OrthographicCamera(-W/2, W/2, H/2, -H/2, 1, 2000); o.position.set(W/2, 900, H/2); o.up.set(0, 0, -1); o.lookAt(W/2, 0, H/2);
-    const hide = [bodies, wheels, lamps, own, rayL, dots, rings, pts]; if (pathMesh) hide.push(pathMesh); const was = hide.map(x => x.visible); hide.forEach(x => x.visible = false);
+    const hide = [bodies, wheels, lamps, own, rayL, dots, rings, pts]; for (const v of views.values()) if (v.pathMesh) hide.push(v.pathMesh); const was = hide.map(x => x.visible); hide.forEach(x => x.visible = false);
     const fog = scene.fog; scene.fog = null; light(W/2, H/2, 760); R.render(scene, o); scene.fog = fog; hide.forEach((x, i) => x.visible = was[i]);
   }
   function light(x, z, r) {
@@ -264,24 +266,27 @@ function makeScene(canvas) {
   }
 
   const D = new T3.Object3D(), M = new T3.Matrix4(), col = new T3.Color(), seen = new WeakMap(), labels = new Map();
-  const pose = { x: 0, y: 0, z: 0, a: 0, p: 0 }; let camOf = null, setOf = null, blend = null, lag = 0, mode0 = '';
+  const newView = () => ({ pose: { x: 0, y: 0, z: 0, a: 0, p: 0 }, camOf: null, setOf: null, blend: null, lag: 0, mode0: '', pathMesh: null, pathOf: null });
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   function label(c) {
-    const k = c.g + c.col; if (labels.has(k)) return labels.get(k);
-    const t = tex(256, 64, g => { g.font = '700 48px "Saira Condensed",sans-serif'; g.textAlign = 'center'; g.lineWidth = 9; g.strokeStyle = '#111'; g.fillStyle = c.col; g.strokeText('Nesil ' + c.g, 128, 48); g.fillText('Nesil ' + c.g, 128, 48); });
+    const k = c.name + c.col; if (labels.has(k)) return labels.get(k);
+    const t = tex(256, 64, g => { g.font = '700 48px "Saira Condensed",sans-serif'; g.textAlign = 'center'; g.lineWidth = 9; g.strokeStyle = '#111'; g.fillStyle = c.col; g.strokeText(c.name, 128, 48); g.fillText(c.name, 128, 48); });
     const s = new T3.Sprite(new T3.SpriteMaterial({ map: t, fog: false, toneMapped: false, depthTest: false, sizeAttenuation: false })); s.scale.set(.2, .05, 1); s.renderOrder = 30; scene.add(s); labels.set(k, s); return s;
   }
 
   // s: { L izlenen araba, list, mode 'fov'|'chase', best, trace, rays, race, now, dt, rate }
   function render(s) {
     const { L, list, mode } = s, chase = mode === 'chase';
-    if (s.trace ? pathOf !== s.best : pathMesh) setPath(s.trace ? s.best : null);
+    if (!views.has(s.key)) views.set(s.key, newView());
+    const v = views.get(s.key), pose = v.pose; now3 = s.key;
+    if (s.trace ? v.pathOf !== s.best : v.pathMesh) setPath(v, s.trace ? s.best : null);
+    for (const o of views.values()) if (o.pathMesh) o.pathMesh.visible = o === v;
     // Kamera; araba değişince yumuşak geçiş, yeni nesilde doğrudan başa dönüş
-    if (camOf !== L || mode0 !== mode) { blend = camOf && setOf === list && mode0 === mode ? { ...pose, t: s.now } : null; if (!blend) lag = L.a; camOf = L; setOf = list; mode0 = mode; }
-    lag += wrap(L.a - lag) * (1 - Math.exp(-s.dt * s.rate * 5));
-    const a = chase ? lag : L.a, q = chase ? -46 : EYEX, buzz = s.still ? 0 : L.v / VMAX * .05 * Math.sin(L.t * 90);
+    if (v.camOf !== L || v.mode0 !== mode) { v.blend = v.camOf && v.setOf === list && v.mode0 === mode ? { ...pose, t: s.now } : null; if (!v.blend) v.lag = L.a; v.camOf = L; v.setOf = list; v.mode0 = mode; }
+    v.lag += wrap(L.a - v.lag) * (1 - Math.exp(-s.dt * s.rate * 5));
+    const a = chase ? v.lag : L.a, q = chase ? -46 : EYEX, buzz = s.still ? 0 : L.v / VMAX * .05 * Math.sin(L.t * 90);
     const to = { x: L.x + Math.cos(a)*q, y: (chase ? 17 : EYEY) + buzz, z: L.y + Math.sin(a)*q, a, p: chase ? -.17 : -.1 };
-    if (blend) { const k = Math.min(1, (s.now - blend.t) / 450), e = k*k*(3 - 2*k); for (const f of ['x', 'y', 'z', 'p']) to[f] = blend[f] + (to[f] - blend[f])*e; to.a = blend.a + wrap(to.a - blend.a)*e; if (k === 1) blend = null; }
+    if (v.blend) { const k = Math.min(1, (s.now - v.blend.t) / 450), e = k*k*(3 - 2*k); for (const f of ['x', 'y', 'z', 'p']) to[f] = v.blend[f] + (to[f] - v.blend[f])*e; to.a = v.blend.a + wrap(to.a - v.blend.a)*e; if (k === 1) v.blend = null; }
     Object.assign(pose, to); cam.position.set(pose.x, pose.y, pose.z); cam.up.set(0, 1, 0);
     cam.lookAt(pose.x + Math.cos(pose.a), pose.y + Math.tan(pose.p), pose.z + Math.sin(pose.a));
     if (!chase && !s.still) cam.rotateZ(-L.st * L.v / VMAX * .035);
@@ -296,21 +301,21 @@ function makeScene(canvas) {
       if (c !== L && !c.alive && c.lap && !s.race) continue;
       if (c === L ? !chase : Math.hypot(c.x - pose.x, c.y - pose.z) < (s.duel ? 11 : 36) || Math.hypot(c.x - L.x, c.y - L.y) < (s.race ? 9 : 24)) continue;
       if (n >= MAXCARS) break;
-      M.makeRotationY(-c.a).setPosition(c.x, 0, c.y); bodies.setMatrixAt(n, M); bodies.setColorAt(n++, col.copy(lin(dead ? '#6f747a' : c.col || (c === L ? '#e0141c' : c.elite ? '#ffc400' : '#2f9be8'))));
+      M.makeRotationY(-c.a).setPosition(c.x, 0, c.y); bodies.setMatrixAt(n, M); bodies.setColorAt(n++, col.copy(lin(dead ? '#6f747a' : c.col || (c === L ? s.col : '#e4e9ee'))));
       if (!dead && (c.th < -.1 || night)) lamps.setMatrixAt(lm++, M);
       wh(c);
       if (s.race && c !== L && !c.lap) { const sp = label(c); sp.visible = true; sp.position.set(c.x, 15, c.y); }
       if (c.slide && c.alive && Math.random() < .25) puff(c.x - Math.cos(c.a)*10, 1.5, c.y - Math.sin(c.a)*10, 9);
     }
-    own.position.set(L.x, 0, L.y); own.rotation.y = -L.a; own.material.visible = !chase; sw.visible = !chase; own.castShadow = !chase; own.material.color.copy(lin(s.race ? L.col : '#e0141c'));
+    own.position.set(L.x, 0, L.y); own.rotation.y = -L.a; own.material.visible = !chase; sw.visible = !chase; own.castShadow = !chase; own.material.color.copy(lin(s.race ? L.col : s.col));
     if (!chase) { wh(L); swIn.rotation.x = L.st * .8; drawDash(L); }
     if (chase && L.slide) puff(L.x - Math.cos(L.a)*11, 1.5, L.y - Math.sin(L.a)*11, 8);
     bodies.count = n; wheels.count = w; lamps.count = lm; for (const o of [bodies, wheels, lamps]) o.instanceMatrix.needsUpdate = true; if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
     // Duman
-    puffs.forEach((p, i) => { if (p.life > 0) { p.life -= s.dt * .9; p.x += p.vx*s.dt; p.z += p.vz*s.dt; p.y += 5*s.dt; } const k = Math.max(0, p.life); pp.set(k ? [p.x, p.y, p.z] : [0, -99, 0], i*3); pa[i*2] = k*.3; pa[i*2+1] = k ? p.s * (2.2 - k*1.3) : 0; });
+    puffs.forEach((p, i) => { const mineP = p.o === now3; if (mineP && p.life > 0) { p.life -= s.dt * .9; p.x += p.vx*s.dt; p.z += p.vz*s.dt; p.y += 5*s.dt; } const k = mineP ? Math.max(0, p.life) : 0; pp.set(k ? [p.x, p.y, p.z] : [0, -99, 0], i*3); pa[i*2] = k*.3; pa[i*2+1] = k ? p.s * (2.2 - k*1.3) : 0; });
     pg.attributes.position.needsUpdate = pg.attributes.k.needsUpdate = true;
     // Duyular
-    const on = s.rays && L.alive && !blend; rayL.visible = dots.visible = rings.visible = on;
+    const on = s.rays && L.alive && !v.blend; rayL.visible = dots.visible = rings.visible = on;
     if (on) {
       const rp = rayG.attributes.position.array;
       RAYS.forEach((r, i) => { const c = Math.cos(L.a + r), z = Math.sin(L.a + r), q = Math.min(chase ? 0 : 13, L.ray[i]), x1 = L.x + c*L.ray[i], z1 = L.y + z*L.ray[i]; rp.set([L.x + c*q, 1.6, L.y + z*q, x1, 1.6, z1], i*6); const k = .5 + L.ray[i]*.006; D.position.set(x1, 1.6, z1); D.rotation.set(0, 0, 0); D.scale.set(k, k, k); D.updateMatrix(); dots.setMatrixAt(i, D.matrix); });
@@ -319,5 +324,5 @@ function makeScene(canvas) {
     }
     R.render(scene, cam);
   }
-  return { setTrack, fit, lower, topView, render, canvas };
+  return { setTrack, fit, lower, level: () => low, topView, render, canvas };
 }
